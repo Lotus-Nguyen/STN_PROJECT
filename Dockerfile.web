@@ -1,0 +1,23 @@
+# Stage 1: Build QLCT.Web (.NET 8)
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY ASP.NET/QuanLyCongTrinh/QLCT.DTO/QLCT.DTO.csproj ASP.NET/QuanLyCongTrinh/QLCT.DTO/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.Web/QLCT.Web.csproj ASP.NET/QuanLyCongTrinh/QLCT.Web/
+
+RUN dotnet restore ASP.NET/QuanLyCongTrinh/QLCT.Web/QLCT.Web.csproj
+
+COPY ASP.NET/QuanLyCongTrinh/QLCT.DTO/ ASP.NET/QuanLyCongTrinh/QLCT.DTO/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.Web/ ASP.NET/QuanLyCongTrinh/QLCT.Web/
+
+RUN dotnet publish ASP.NET/QuanLyCongTrinh/QLCT.Web/QLCT.Web.csproj -c Release -o /app/publish --no-restore
+
+# Stage 2: Runtime
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish .
+
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 8080
+
+ENTRYPOINT ["sh", "-c", "exec dotnet QLCT.Web.dll --urls http://0.0.0.0:${PORT:-8080}"]

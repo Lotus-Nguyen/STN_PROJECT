@@ -1,0 +1,148 @@
+@model QLCT.DTO.TaoHoSoNhanSuDTO
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Tạo Hồ sơ Nhân sự & Cấp tài khoản";
+    var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
+}
+
+<div class="qlct-page-header d-flex justify-content-between align-items-center">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-person-badge-fill"></i> Tiếp nhận nhân sự mới</span>
+        <h3 class="fw-bold mb-1">Tạo Hồ sơ Nhân sự &amp; Cấp tài khoản</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Lưu hồ sơ lý lịch chi tiết, sinh tài khoản hệ thống và tự động gửi email thông tin đăng nhập.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Quay lại</a>
+</div>
+
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-danger border-0 shadow-sm"><i class="bi bi-exclamation-triangle-fill me-2"></i>@ViewBag.Error</div>
+}
+
+<form asp-action="Create" method="post">
+    <div class="row g-4">
+        <!-- Cột trái: Lý lịch nhân sự -->
+        <div class="col-lg-7">
+            <div class="qlct-card p-4 h-100">
+                <h5 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-person-vcard text-warning me-2"></i>1. Thông tin lý lịch &amp; Công tác</h5>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Mã nhân viên <small class="text-muted">(trống = tự sinh)</small></label>
+                        <input asp-for="MaNhanVien" class="form-control" placeholder="VD: NV007" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold small">Họ và tên <span class="text-danger">*</span></label>
+                        <input asp-for="HoTen" class="form-control" placeholder="VD: Phạm Quang Minh" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Ngày sinh</label>
+                        <input asp-for="NgaySinh" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Giới tính</label>
+                        <select asp-for="GioiTinh" class="form-select">
+                            <option value="">-- Chọn --</option>
+                            <option value="Nam">Nam</option>
+                            <option value="Nữ">Nữ</option>
+                            <option value="Khác">Khác</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Số CCCD</label>
+                        <input asp-for="SoCccd" class="form-control" placeholder="12 chữ số" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Số điện thoại</label>
+                        <input asp-for="SoDienThoai" class="form-control" placeholder="090xxxxxxx" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Ngày vào làm</label>
+                        <input asp-for="NgayVaoLam" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">Địa chỉ liên hệ</label>
+                        <input asp-for="DiaChi" class="form-control" placeholder="Số nhà, đường, quận/huyện, TP..." />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Phòng ban</label>
+                        <select asp-for="MaPhongBan" class="form-select">
+                            <option value="">-- Chọn phòng ban --</option>
+                            @foreach (var pb in dsPhongBan)
+                            {
+                                <option value="@pb.MaPhongBan">@pb.TenPhongBan (@pb.MaCode)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Cấp bậc</label>
+                        <select asp-for="CapBac" class="form-select">
+                            <option value="Nhân viên">Nhân viên</option>
+                            <option value="Phó phòng">Phó phòng</option>
+                            <option value="Trưởng phòng">Trưởng phòng</option>
+                            <option value="Ban Giám đốc">Ban Giám đốc</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Chức danh</label>
+                        <input asp-for="ChucDanh" class="form-control" placeholder="VD: Kỹ sư hiện trường" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Trình độ chuyên môn</label>
+                        <input asp-for="TrinhDoChuyenMon" class="form-control" placeholder="VD: Kỹ sư Xây dựng Dân dụng" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Email cá nhân (tùy chọn)</label>
+                        <input asp-for="EmailCaNhan" type="email" class="form-control" placeholder="Mặc định giống email tài khoản" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">Ghi chú hồ sơ</label>
+                        <textarea asp-for="GhiChu" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Tài khoản & Email -->
+        <div class="col-lg-5">
+            <div class="qlct-card p-4">
+                <h5 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-key-fill text-primary me-2"></i>2. Tài khoản đăng nhập &amp; Email</h5>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Email nhận tài khoản <span class="text-danger">*</span></label>
+                    <input asp-for="Email" type="email" class="form-control" placeholder="nhanvien@congty.vn" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Tên đăng nhập (username) <span class="text-danger">*</span></label>
+                    <input asp-for="TenDangNhap" class="form-control" placeholder="VD: ks_minh" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Mật khẩu <small class="text-muted">(bỏ trống để hệ thống tự sinh ngẫu nhiên)</small></label>
+                    <input asp-for="MatKhau" type="text" class="form-control" placeholder="Tối thiểu 6 ký tự hoặc để trống" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Vai trò hệ thống</label>
+                    <select asp-for="MaVaiTro" class="form-select">
+                        <option value="5">User (Nhân viên / Thành viên dự án)</option>
+                        <option value="2">PhongThiCong (Kỹ sư / Ban chỉ huy)</option>
+                        <option value="3">PhongVatTu (Phòng Vật tư)</option>
+                    </select>
+                </div>
+
+                <div class="p-3 bg-light border mb-4" style="border-radius: var(--qlct-radius);">
+                    <div class="form-check">
+                        <input asp-for="GuiEmailThongBao" class="form-check-input" type="checkbox" />
+                        <label asp-for="GuiEmailThongBao" class="form-check-label fw-semibold small">
+                            Tự động gửi Email thông tin tài khoản (<code>username</code> &amp; <code>password</code>) ngay sau khi tạo
+                        </label>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-amber py-2">
+                        <i class="bi bi-check-circle-fill me-1"></i>Lưu Hồ sơ &amp; Cấp Tài khoản
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Hủy bỏ</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>

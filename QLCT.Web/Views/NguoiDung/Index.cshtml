@@ -1,0 +1,44 @@
+@model List<QLCT.DTO.NguoiDungResponseDTO>
+@{
+    ViewData["Title"] = "Quản lý Tài khoản";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Danh sách Tài khoản Nhân sự</h4>
+    <a asp-action="Create" class="btn btn-primary btn-sm">+ Thêm tài khoản mới</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Mã ND</th>
+                    <th>Họ và tên</th>
+                    <th>Tên đăng nhập</th>
+                    <th>Email</th>
+                    <th>Vai trò</th>
+                    <th class="text-center">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.MaNd</td>
+                        <td class="fw-semibold">@item.HoTen</td>
+                        <td>@item.TenDangNhap</td>
+                        <td>@(string.IsNullOrEmpty(item.Email) ? "-" : item.Email)</td>
+                        <td><span class="badge bg-secondary">@item.TenVaiTro</span></td>
+                        <td class="text-center">
+                            <form asp-action="Delete" asp-route-id="@item.MaNd" method="post"
+                                  onsubmit="return confirm('Xác nhận xóa tài khoản @item.TenDangNhap?');" class="d-inline">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

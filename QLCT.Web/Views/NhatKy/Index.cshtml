@@ -1,0 +1,101 @@
+@model List<QLCT.DTO.NhatKyThiCongDTO>
+@using System.Globalization
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Nhật ký Thi công";
+    var dsCongTrinh = ViewBag.DanhSachCongTrinh as List<CongTrinhDTO> ?? new List<CongTrinhDTO>();
+    string selectedMaCt = ViewBag.MaCt as string ?? "";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Nhật ký Thi công Công trường</h4>
+    <div class="d-flex gap-2">
+        @if (!string.IsNullOrEmpty(selectedMaCt))
+        {
+            <a asp-controller="CongTrinh" asp-action="Details" asp-route-id="@selectedMaCt"
+               class="btn btn-outline-primary btn-sm">Xem thống kê @selectedMaCt</a>
+        }
+        <a asp-action="Create" asp-route-maCt="@selectedMaCt" class="btn btn-success btn-sm">+ Ghi nhật ký mới</a>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="row g-2 mb-3">
+    <div class="col-md-5">
+        <select name="maCt" class="form-select form-select-sm">
+            <option value="">-- Tất cả công trình --</option>
+            @foreach (var ct in dsCongTrinh)
+            {
+                <option value="@ct.MaCt" selected="@(ct.MaCt == selectedMaCt)">@ct.MaCt - @ct.TenCongTrinh</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-dark btn-sm">Lọc dữ liệu</button>
+        @if (!string.IsNullOrEmpty(selectedMaCt))
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
+        }
+    </div>
+</form>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Mã NK</th>
+                    <th>Mã CT</th>
+                    <th>Ngày ghi</th>
+                    <th>Người ghi</th>
+                    <th>Thời tiết</th>
+                    <th class="text-center">Nhân công</th>
+                    <th>Nội dung công việc</th>
+                    <th>Sự cố</th>
+                    <th style="min-width: 120px;">Tiến độ (%)</th>
+                    <th class="text-center">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-4">Chưa có bản ghi nhật ký thi công nào.</td>
+                    </tr>
+                }
+                @foreach (var item in Model)
+                {
+                    string widthCss = item.TyLeHoanThanh.ToString(CultureInfo.InvariantCulture);
+                    string barClass = item.TyLeHoanThanh >= 100 ? "bg-success" : "bg-primary";
+                    <tr>
+                        <td class="fw-bold">#@item.MaNhatKy</td>
+                        <td>
+                            <a asp-controller="CongTrinh" asp-action="Details" asp-route-id="@item.MaCt"
+                               class="badge bg-secondary text-decoration-none">@item.MaCt</a>
+                        </td>
+                        <td class="text-nowrap">@item.NgayGhi.ToString("dd/MM/yyyy")</td>
+                        <td class="text-nowrap">@(string.IsNullOrEmpty(item.TenNguoiGhi) ? $"ND #{item.NguoiGhiId}" : item.TenNguoiGhi)</td>
+                        <td>@(string.IsNullOrEmpty(item.ThoiTiet) ? "-" : item.ThoiTiet)</td>
+                        <td class="text-center fw-semibold">@item.SoLuongNhanCong</td>
+                        <td>@item.NoiDungCongViec</td>
+                        <td class="small @(string.IsNullOrEmpty(item.SuCo) ? "text-muted" : "text-danger fw-semibold")">
+                            @(string.IsNullOrEmpty(item.SuCo) ? "Không" : item.SuCo)
+                        </td>
+                        <td>
+                            <div class="small fw-bold mb-1">@item.TyLeHoanThanh.ToString("0.##")%</div>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar @barClass" style="width: @widthCss%;"></div>
+                            </div>
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@item.MaNhatKy" asp-route-maCt="@item.MaCt" class="btn btn-outline-warning btn-sm">Sửa</a>
+                            <form asp-action="Delete" asp-route-id="@item.MaNhatKy" asp-route-maCt="@selectedMaCt" method="post"
+                                  onsubmit="return confirm('Xác nhận xóa nhật ký #@item.MaNhatKy?');" class="d-inline">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

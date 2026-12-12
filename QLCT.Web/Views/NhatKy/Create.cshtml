@@ -1,0 +1,67 @@
+@model QLCT.DTO.TaoNhatKyDTO
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Ghi Nhật ký Thi công";
+    var dsCongTrinh = ViewBag.DanhSachCongTrinh as List<CongTrinhDTO> ?? new List<CongTrinhDTO>();
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-success text-white fw-bold">Ghi Nhật ký Thi công mới</div>
+            <div class="card-body">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger py-2">@ViewBag.Error</div>
+                }
+
+                <form asp-action="Create" method="post">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Công trình</label>
+                            <select asp-for="MaCt" class="form-select" required>
+                                <option value="">-- Chọn công trình --</option>
+                                @foreach (var ct in dsCongTrinh)
+                                {
+                                    <option value="@ct.MaCt">@ct.MaCt - @ct.TenCongTrinh</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ngày ghi nhật ký</label>
+                            <input asp-for="NgayGhi" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Thời tiết</label>
+                            <input asp-for="ThoiTiet" class="form-control" placeholder="VD: Nắng ráo, Mưa nhẹ..." />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Số lượng nhân công</label>
+                            <input asp-for="SoLuongNhanCong" type="number" min="0" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tỷ lệ hoàn thành (%)</label>
+                            <input asp-for="TyLeHoanThanh" type="number" step="any" min="0" max="100" class="form-control" required />
+                            <div class="form-text">Đạt 100% sẽ tự động chuyển trạng thái công trình sang Hoàn thành.</div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Nội dung công việc đã thực hiện</label>
+                            <textarea asp-for="NoiDungCongViec" rows="3" class="form-control"
+                                      placeholder="Mô tả hạng mục đã thi công trong ngày..." required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Sự cố phát sinh (nếu có)</label>
+                            <textarea asp-for="SuCo" rows="2" class="form-control"
+                                      placeholder="Để trống nếu thi công bình thường"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-success">Lưu nhật ký</button>
+                        <a asp-action="Index" asp-route-maCt="@Model.MaCt" class="btn btn-secondary">Quay lại</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

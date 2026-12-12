@@ -1,0 +1,64 @@
+@model QLCT.DTO.CongTrinhDTO
+@{
+    ViewData["Title"] = "Thêm mới Công trình";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white fw-bold">Thêm hồ sơ công trình mới</div>
+            <div class="card-body">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger py-2">@ViewBag.Error</div>
+                }
+
+                <form asp-action="Create" method="post">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Mã công trình</label>
+                            <input asp-for="MaCt" class="form-control" placeholder="VD: CT03" required />
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Tên công trình</label>
+                            <input asp-for="TenCongTrinh" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Chủ đầu tư</label>
+                            <input asp-for="ChuDauTu" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Địa điểm</label>
+                            <input asp-for="DiaDiem" class="form-control" placeholder="Không bắt buộc" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Giá trị hợp đồng (VNĐ)</label>
+                            <input asp-for="GiaTriHopDong" type="number" step="any" min="1" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Ngày khởi công</label>
+                            <input asp-for="NgayKhoiCong" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Ngày hoàn thành dự kiến</label>
+                            <input asp-for="NgayHoanThanhDuKien" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Trạng thái ban đầu</label>
+                            <select asp-for="TrangThai" class="form-select">
+                                <option value="Đang triển khai">Đang triển khai</option>
+                                <option value="Tạm dừng">Tạm dừng</option>
+                                <option value="Hoàn thành">Hoàn thành</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">Lưu công trình</button>
+                        <a asp-action="Index" class="btn btn-secondary">Quay lại</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

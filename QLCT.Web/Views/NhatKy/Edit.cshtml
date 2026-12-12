@@ -1,0 +1,57 @@
+@model QLCT.DTO.TaoNhatKyDTO
+@{
+    ViewData["Title"] = $"Cập nhật Nhật ký #{ViewBag.MaNhatKy}";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-warning text-dark fw-bold">Cập nhật Nhật ký Thi công #@ViewBag.MaNhatKy</div>
+            <div class="card-body">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger py-2">@ViewBag.Error</div>
+                }
+
+                <form asp-action="Edit" asp-route-id="@ViewBag.MaNhatKy" method="post">
+                    <input type="hidden" asp-for="NguoiGhiId" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Mã công trình</label>
+                            <input asp-for="MaCt" class="form-control bg-light" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ngày ghi nhật ký</label>
+                            <input asp-for="NgayGhi" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Thời tiết</label>
+                            <input asp-for="ThoiTiet" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Số lượng nhân công</label>
+                            <input asp-for="SoLuongNhanCong" type="number" min="0" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tỷ lệ hoàn thành (%)</label>
+                            <input asp-for="TyLeHoanThanh" type="number" step="any" min="0" max="100" class="form-control" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Nội dung công việc</label>
+                            <textarea asp-for="NoiDungCongViec" rows="3" class="form-control" required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Sự cố phát sinh</label>
+                            <textarea asp-for="SuCo" rows="2" class="form-control"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-warning">Cập nhật nhật ký</button>
+                        <a asp-action="Index" asp-route-maCt="@Model.MaCt" class="btn btn-secondary">Quay lại</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

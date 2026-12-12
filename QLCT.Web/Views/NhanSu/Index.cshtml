@@ -1,0 +1,188 @@
+@model List<QLCT.DTO.HoSoNhanSuDTO>
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Quản lý Hồ sơ Nhân sự";
+    var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
+    int? maPhongBan = ViewBag.MaPhongBan as int?;
+    string? trangThai = ViewBag.TrangThai as string;
+    string? tuKhoa = ViewBag.TuKhoa as string;
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-people-fill"></i> Không gian Manager</span>
+        <h3 class="fw-bold mb-1">Hồ sơ Nhân sự &amp; Cấp phát Tài khoản</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Quản lý lý lịch chi tiết, phân cấp Trưởng phòng / Nhân viên, cấp tài khoản gửi mail tự động và thu hồi quyền.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Create" class="btn btn-amber px-4">
+            <i class="bi bi-person-plus-fill me-1"></i>Tạo hồ sơ &amp; Cấp tài khoản
+        </a>
+        <a asp-controller="PhanCong" asp-action="Index" class="btn btn-outline-light px-3">
+            <i class="bi bi-person-check-fill me-1"></i>Phân công dự án
+        </a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="qlct-card p-3 mb-3">
+    <form asp-action="Index" method="get" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Phòng ban</label>
+            <select name="maPhongBan" class="form-select form-select-sm">
+                <option value="">-- Tất cả phòng ban --</option>
+                @foreach (var pb in dsPhongBan)
+                {
+                    <option value="@pb.MaPhongBan" selected="@(maPhongBan == pb.MaPhongBan)">@pb.TenPhongBan (@pb.MaCode)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Trạng thái</label>
+            <select name="trangThai" class="form-select form-select-sm">
+                <option value="">-- Tất cả trạng thái --</option>
+                <option value="Đang làm việc" selected="@(trangThai == "Đang làm việc")">Đang làm việc</option>
+                <option value="Tạm nghỉ" selected="@(trangThai == "Tạm nghỉ")">Tạm nghỉ</option>
+                <option value="Đã nghỉ việc" selected="@(trangThai == "Đã nghỉ việc")">Đã nghỉ việc</option>
+                <option value="Hoạt động" selected="@(trangThai == "Hoạt động")">TK: Hoạt động</option>
+                <option value="Tạm khóa" selected="@(trangThai == "Tạm khóa")">TK: Tạm khóa</option>
+                <option value="Đã thu hồi" selected="@(trangThai == "Đã thu hồi")">TK: Đã thu hồi</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted mb-1">Tìm kiếm</label>
+            <input type="text" name="tuKhoa" value="@tuKhoa" class="form-control form-control-sm"
+                   placeholder="Họ tên, mã NV, username, email hoặc SĐT..." />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-navy btn-sm px-3"><i class="bi bi-search me-1"></i>Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
+        </div>
+    </form>
+</div>
+
+<!-- Table -->
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0">
+            <thead>
+                <tr>
+                    <th>Mã NV</th>
+                    <th>Họ tên &amp; Liên hệ</th>
+                    <th>Phòng ban &amp; Cấp bậc</th>
+                    <th>Tài khoản &amp; Vai trò</th>
+                    <th>TT Hồ sơ</th>
+                    <th>TT Tài khoản</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Không tìm thấy hồ sơ nhân sự nào phù hợp.</td></tr>
+                }
+                @foreach (var hs in Model)
+                {
+                    string hsPill = hs.TrangThai == "Đang làm việc" ? "status-pill-success"
+                        : hs.TrangThai == "Tạm nghỉ" ? "status-pill-warning" : "status-pill-danger";
+                    string tkPill = hs.TrangThaiTaiKhoan == "Hoạt động" ? "status-pill-success"
+                        : hs.TrangThaiTaiKhoan == "Tạm khóa" ? "status-pill-warning" : "status-pill-danger";
+                    string capBacPill = hs.CapBac is "Ban Giám đốc" or "Trưởng phòng" ? "status-pill-warning" : "status-pill-dark";
+                    bool laAdmin = string.Equals(hs.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase);
+
+                    <tr>
+                        <td class="fw-bold">@hs.MaNhanVien</td>
+                        <td>
+                            <div class="fw-bold">@hs.HoTen</div>
+                            <div class="small text-muted">
+                                <i class="bi bi-envelope me-1"></i>@(hs.Email ?? hs.EmailCaNhan ?? "—")
+                                @if (!string.IsNullOrEmpty(hs.SoDienThoai))
+                                {
+                                    <span class="ms-2"><i class="bi bi-telephone me-1"></i>@hs.SoDienThoai</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <div class="small fw-semibold">@(hs.TenPhongBan ?? "Chưa phân phòng")</div>
+                            <div class="mt-1">
+                                <span class="status-pill @capBacPill">@hs.CapBac</span>
+                                <span class="small text-muted ms-1">@hs.ChucDanh</span>
+                            </div>
+                        </td>
+                        <td>
+                            <div><code>@hs.TenDangNhap</code></div>
+                            <span class="status-pill status-pill-info mt-1">@hs.TenVaiTro</span>
+                        </td>
+                        <td><span class="status-pill @hsPill">@hs.TrangThai</span></td>
+                        <td><span class="status-pill @tkPill">@hs.TrangThaiTaiKhoan</span></td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@hs.MaHs" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-pencil-square me-1"></i>Chi tiết / Sửa
+                            </a>
+                            @if (!laAdmin)
+                            {
+                                @if (hs.TrangThaiTaiKhoan == "Hoạt động")
+                                {
+                                    <button type="button" class="btn btn-outline-danger btn-sm ms-1"
+                                            data-bs-toggle="modal" data-bs-target="#modalThuHoiNs"
+                                            data-mahs="@hs.MaHs" data-hoten="@hs.HoTen (@hs.TenDangNhap)">
+                                        <i class="bi bi-person-x me-1"></i>Thu hồi
+                                    </button>
+                                }
+                                else
+                                {
+                                    <form asp-action="KichHoatTaiKhoan" asp-route-id="@hs.MaHs" method="post" class="d-inline"
+                                          onsubmit="return confirm('Xác nhận kích hoạt lại tài khoản của @hs.HoTen?');">
+                                        <button type="submit" class="btn btn-outline-success btn-sm ms-1">
+                                            <i class="bi bi-person-check me-1"></i>Kích hoạt lại
+                                        </button>
+                                    </form>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Thu hồi tài khoản nhân sự -->
+<div class="modal fade" id="modalThuHoiNs" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-person-x-fill me-2"></i>Thu hồi tài khoản nhân sự</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="ThuHoiTaiKhoan" method="post">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="id" id="thMaHs" />
+                    <p class="small text-muted mb-2">Nhân sự bị thu hồi sẽ lập tức mất quyền đăng nhập vào hệ thống.</p>
+                    <div class="fw-bold mb-3" id="thHoTen">—</div>
+                    <div>
+                        <label class="form-label fw-semibold small">Lý do thu hồi</label>
+                        <textarea name="lyDo" class="form-control" rows="2" placeholder="VD: Nghỉ việc, kết thúc hợp đồng..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger px-4">Xác nhận thu hồi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const modalTh = document.getElementById('modalThuHoiNs');
+        if (modalTh) {
+            modalTh.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('thMaHs').value = btn.getAttribute('data-mahs');
+                document.getElementById('thHoTen').textContent = btn.getAttribute('data-hoten');
+            });
+        }
+    </script>
+}

@@ -1,0 +1,80 @@
+@model List<QLCT.DTO.LichSuEmailDTO>
+@{
+    ViewData["Title"] = "Lịch sử gửi Email SMTP";
+    string? loaiEmail = ViewBag.LoaiEmail as string;
+    int soLuong = ViewBag.SoLuong != null ? (int)ViewBag.SoLuong : 100;
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-envelope-check-fill"></i> Tự động hóa SMTP</span>
+        <h3 class="fw-bold mb-1">Lịch sử Gửi Email Tự động</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Theo dõi kết quả gửi email cấp tài khoản và thông báo phân công dự án cho từng nhân sự.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Về Dashboard</a>
+</div>
+
+<div class="qlct-card p-3 mb-3">
+    <form asp-action="LichSuEmail" method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted mb-1">Loại email</label>
+            <select name="loaiEmail" class="form-select form-select-sm">
+                <option value="">-- Tất cả loại email --</option>
+                <option value="CAP_TAI_KHOAN" selected="@(loaiEmail == "CAP_TAI_KHOAN")">CAP_TAI_KHOAN (Cấp tài khoản)</option>
+                <option value="PHAN_CONG_DU_AN" selected="@(loaiEmail == "PHAN_CONG_DU_AN")">PHAN_CONG_DU_AN (Phân công dự án)</option>
+                <option value="THU_HOI_QUYEN" selected="@(loaiEmail == "THU_HOI_QUYEN")">THU_HOI_QUYEN (Thu hồi quyền)</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Số dòng tối đa</label>
+            <input type="number" name="soLuong" value="@soLuong" min="10" max="500" class="form-control form-control-sm" />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-navy btn-sm px-3"><i class="bi bi-funnel me-1"></i>Lọc</button>
+            <a asp-action="LichSuEmail" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0">
+            <thead>
+                <tr>
+                    <th>Thời gian gửi</th>
+                    <th>Người nhận</th>
+                    <th>Loại email</th>
+                    <th>Tiêu đề &amp; Tóm tắt</th>
+                    <th>Trạng thái</th>
+                    <th>Chi tiết lỗi (nếu có)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Chưa có lịch sử gửi email nào.</td></tr>
+                }
+                @foreach (var item in Model)
+                {
+                    string pill = item.TrangThaiGui == "Thành công" ? "status-pill-success"
+                        : item.TrangThaiGui == "Thất bại" ? "status-pill-danger"
+                        : "status-pill-warning";
+                    <tr>
+                        <td class="small text-nowrap text-muted">@item.ThoiGianGui.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td>
+                            <div class="fw-semibold small">@(item.TenNguoiNhan ?? "—")</div>
+                            <div class="small text-muted">@item.EmailNhan</div>
+                        </td>
+                        <td><span class="status-pill status-pill-info">@item.LoaiEmail</span></td>
+                        <td>
+                            <div class="fw-semibold small">@item.TieuDe</div>
+                            <div class="small text-muted">@item.NoiDungTomTat</div>
+                        </td>
+                        <td><span class="status-pill @pill">@item.TrangThaiGui</span></td>
+                        <td class="small text-danger">@(string.IsNullOrEmpty(item.LoiChiTiet) ? "—" : item.LoiChiTiet)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

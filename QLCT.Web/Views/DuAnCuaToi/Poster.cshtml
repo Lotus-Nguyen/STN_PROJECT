@@ -1,0 +1,287 @@
+@model QLCT.DTO.DuAnCuaToiDTO
+@using QLCT.DTO
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = $"[{Model.MaCt}] {Model.TenCongTrinh}";
+    var currentUser = ViewBag.CurrentUser as NguoiDungResponseDTO ?? SessionHelper.GetUser(Context.Session);
+    int progress = (int)Math.Clamp(Math.Round(Model.TienDoHienTai), 0, 100);
+    bool coQuyenNhatKy = currentUser != null && !SessionHelper.IsPhongVatTu(currentUser);
+    bool coQuyenLapVatTu = currentUser != null && !SessionHelper.IsPhongVatTu(currentUser);
+    bool laPhongVatTu = SessionHelper.IsPhongVatTu(currentUser);
+    var thanhVienDangThamGia = Model.DanhSachThanhVien
+        .Where(tv => tv.TrangThai == "Đang tham gia")
+        .ToList();
+}
+
+<div class="mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm px-3">
+        <i class="bi bi-arrow-left me-1"></i>Quay lại Dự án của tôi
+    </a>
+</div>
+
+<!-- =========================================================
+     KHỐI 1: HERO BANNER DỰ ÁN
+     ========================================================= -->
+<section id="hero" class="poster-hero mb-4">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <span class="badge font-mono-tech px-3 py-2 fs-6" style="background: var(--qlct-accent); color: #FFFFFF;">@Model.MaCt</span>
+                <span class="status-pill @(Model.TrangThai == "Hoàn thành" ? "status-pill-success" : "status-pill-info")">
+                    <i class="bi bi-square-fill" style="font-size: 0.45rem;"></i> @Model.TrangThai
+                </span>
+                <span class="small ms-1 font-mono-tech" style="color: #CBD5E1;">
+                    <i class="bi bi-calendar-check me-1"></i>Tham gia từ @Model.NgayThamGia.ToString("dd/MM/yyyy")
+                </span>
+            </div>
+
+            <h1 class="display-6 fw-bold mb-3 lh-sm text-white" style="letter-spacing: -0.02em;">@Model.TenCongTrinh</h1>
+
+            <div class="d-flex flex-wrap gap-4 small mb-4" style="color: #CBD5E1;">
+                <span><i class="bi bi-geo-alt-fill me-1" style="color: var(--qlct-signal);"></i>@(string.IsNullOrWhiteSpace(Model.DiaDiem) ? "Chưa cập nhật địa điểm" : Model.DiaDiem)</span>
+                <span><i class="bi bi-clock-history me-1" style="color: var(--qlct-signal);"></i>Thời gian thực hiện: <strong class="text-white">@(Model.ThoiGianThucHien ?? $"{Model.NgayKhoiCong:dd/MM/yyyy} – {Model.NgayHoanThanhDuKien:dd/MM/yyyy}")</strong></span>
+            </div>
+
+            <div class="poster-hero-role">
+                <i class="bi bi-person-badge-fill fs-5"></i>
+                <span>Vai trò của bạn: @Model.VaiTroTrongCt</span>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="poster-hero-kpi-box">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-uppercase" style="color: #CBD5E1; letter-spacing: 0.05em;">Tiến độ hoàn thành</span>
+                    <span class="fs-3 fw-bold font-mono-tech" style="color: var(--qlct-signal);">@progress%</span>
+                </div>
+                <div class="progress mb-3" style="height: 10px; background: #334155;">
+                    <div class="progress-bar" style="width: @progress%; background-color: @(progress >= 100 ? "#22C55E" : "var(--qlct-accent)");"></div>
+                </div>
+                <div class="row g-2 text-center small pt-1">
+                    <div class="col-4">
+                        <div class="fw-bold fs-5 text-white font-mono-tech">@Model.TongSoNhatKy</div>
+                        <div style="font-size: 0.72rem; color: #94A3B8;">Nhật ký</div>
+                    </div>
+                    <div class="col-4 border-start border-end border-secondary">
+                        <div class="fw-bold fs-5 text-white font-mono-tech">@Model.SoPhieuDaDuyet/@Model.TongPhieuVatTu</div>
+                        <div style="font-size: 0.72rem; color: #94A3B8;">Phiếu VT duyệt</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="fw-bold fs-5 text-white font-mono-tech">@thanhVienDangThamGia.Count</div>
+                        <div style="font-size: 0.72rem; color: #94A3B8;">Thành viên</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Thanh nhảy mục nhanh cuộn mượt -->
+<nav class="poster-anchor-nav mb-4" aria-label="Điều hướng mục Poster">
+    <a href="#hero"><i class="bi bi-grid-1x2-fill me-1"></i>01. Tổng quan</a>
+    <a href="#muc-tieu"><i class="bi bi-bullseye me-1"></i>02. Thông số &amp; Mục tiêu</a>
+    <a href="#tom-luoc"><i class="bi bi-file-earmark-text-fill me-1"></i>03. Tóm lược dự án</a>
+    <a href="#doi-ngu"><i class="bi bi-people-fill me-1"></i>04. Đội ngũ (@thanhVienDangThamGia.Count)</a>
+    <a href="#tac-vu"><i class="bi bi-wrench-adjustable-circle-fill me-1"></i>05. Khu vực tác vụ</a>
+</nav>
+
+<!-- =========================================================
+     KHỐI 2: THÔNG SỐ & MỤC TIÊU DỰ ÁN
+     ========================================================= -->
+<section id="muc-tieu" class="poster-section">
+    <div class="poster-section-label font-mono-tech"><i class="bi bi-bullseye"></i> KHỐI 02 · THÔNG SỐ &amp; MỤC TIÊU</div>
+    <h3 class="fw-bold mb-3">Thông số Triển khai &amp; Mục tiêu Dự án</h3>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="qlct-stat-card accent-cobalt">
+                <div class="small text-uppercase fw-bold text-muted mb-1"><i class="bi bi-calendar-plus me-1" style="color: var(--qlct-cobalt);"></i>Ngày khởi tạo</div>
+                <div class="fw-bold fs-5 font-mono-tech">@Model.NgayKhoiTao.ToString("dd/MM/yyyy")</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="qlct-stat-card accent-green">
+                <div class="small text-uppercase fw-bold text-muted mb-1"><i class="bi bi-flag-fill me-1" style="color: var(--qlct-emerald);"></i>Ngày khởi công</div>
+                <div class="fw-bold fs-5 font-mono-tech">@Model.NgayKhoiCong.ToString("dd/MM/yyyy")</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="qlct-stat-card accent-orange">
+                <div class="small text-uppercase fw-bold text-muted mb-1"><i class="bi bi-calendar-event-fill me-1" style="color: var(--qlct-accent);"></i>Hoàn thành dự kiến</div>
+                <div class="fw-bold fs-5 font-mono-tech">@Model.NgayHoanThanhDuKien.ToString("dd/MM/yyyy")</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="qlct-stat-card">
+                <div class="small text-uppercase fw-bold text-muted mb-1"><i class="bi bi-building-check me-1 text-dark"></i>Chủ đầu tư</div>
+                <div class="fw-bold fs-6">@Model.ChuDauTu</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="poster-goal-box">
+        <div class="d-flex align-items-start gap-3">
+            <span class="qlct-stat-icon icon-accent flex-shrink-0">
+                <i class="bi bi-trophy-fill"></i>
+            </span>
+            <div>
+                <h5 class="fw-bold text-dark mb-1">Mục tiêu trọng tâm của dự án</h5>
+                <p class="mb-0 lh-lg text-dark">
+                    @(string.IsNullOrWhiteSpace(Model.MucTieu)
+                        ? "Đảm bảo thi công đúng tiến độ, đạt tiêu chuẩn kỹ thuật, chất lượng công trình và tuyệt đối an toàn lao động."
+                        : Model.MucTieu)
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- =========================================================
+     KHỐI 3: TÓM LƯỢC & MÔ TẢ DỰ ÁN
+     ========================================================= -->
+<section id="tom-luoc" class="poster-section">
+    <div class="poster-section-label font-mono-tech"><i class="bi bi-file-earmark-richtext"></i> KHỐI 03 · TÓM LƯỢC DỰ ÁN</div>
+    <h3 class="fw-bold mb-3">Tóm lược &amp; Phạm vi Triển khai</h3>
+
+    <div class="poster-card">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-8">
+                <p class="fs-6 lh-lg mb-0" style="white-space: pre-line; color: var(--qlct-text-secondary);">@(string.IsNullOrWhiteSpace(Model.TomLuoc)
+                    ? $"Công trình {Model.TenCongTrinh} (Mã: {Model.MaCt}) do {Model.ChuDauTu} làm chủ đầu tư tại {(string.IsNullOrWhiteSpace(Model.DiaDiem) ? "công trường" : Model.DiaDiem)}. Toàn bộ thành viên được phân công phối hợp cập nhật nhật ký thi công, khối lượng và vật tư tập trung trên Hệ thống Quản lý Công trình."
+                    : Model.TomLuoc)</p>
+            </div>
+            <div class="col-lg-4">
+                <div class="p-3 bg-light border border-secondary-subtle" style="border-radius: var(--qlct-radius); border-top: 3px solid var(--qlct-ink) !important;">
+                    <div class="small fw-bold text-uppercase text-dark mb-2" style="letter-spacing: 0.05em;">Tóm tắt hồ sơ</div>
+                    <div class="d-flex justify-content-between py-2 border-bottom small">
+                        <span class="text-muted">Mã dự án</span>
+                        <strong class="font-mono-tech">@Model.MaCt</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom small">
+                        <span class="text-muted">Thời gian thực hiện</span>
+                        <strong>@(Model.ThoiGianThucHien ?? "Theo hợp đồng")</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom small">
+                        <span class="text-muted">Nhật ký đã ghi</span>
+                        <strong class="font-mono-tech">@Model.TongSoNhatKy bản ghi</strong>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2 small">
+                        <span class="text-muted">Phiếu vật tư</span>
+                        <strong class="font-mono-tech">@Model.SoPhieuDaDuyet duyệt / @Model.TongPhieuVatTu phiếu</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- =========================================================
+     KHỐI 4: ĐỘI NGŨ CÙNG THAM GIA DỰ ÁN
+     ========================================================= -->
+<section id="doi-ngu" class="poster-section">
+    <div class="poster-section-label font-mono-tech"><i class="bi bi-people-fill"></i> KHỐI 04 · THÀNH VIÊN DỰ ÁN</div>
+    <h3 class="fw-bold mb-3">Đội ngũ đang tham gia dự án (@thanhVienDangThamGia.Count)</h3>
+
+    <div class="poster-card">
+        @if (thanhVienDangThamGia.Count == 0)
+        {
+            <div class="text-muted text-center py-3">Chưa có danh sách thành viên.</div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var tv in thanhVienDangThamGia)
+                {
+                    bool laBan = currentUser != null && tv.MaNd == currentUser.MaNd;
+                    <div class="col-md-6 col-lg-4">
+                        <div class="poster-member-card @(laBan ? "is-self" : "")">
+                            <span class="poster-member-avatar" style="@(laBan ? "background-color: var(--qlct-accent);" : "")">@SessionHelper.GetInitials(tv.HoTen)</span>
+                            <div class="min-w-0">
+                                <div class="fw-bold text-truncate">
+                                    @tv.HoTen
+                                    @if (laBan)
+                                    {
+                                        <span class="badge ms-1" style="background: var(--qlct-accent); color: #FFFFFF; font-size: 0.66rem;">BẠN</span>
+                                    }
+                                </div>
+                                <div class="small fw-bold" style="color: var(--qlct-cobalt);">@tv.VaiTroTrongCt</div>
+                                <div class="text-muted text-truncate" style="font-size: 0.76rem;">
+                                    @(tv.TenPhongBan ?? "Chưa phân phòng") @(string.IsNullOrEmpty(tv.ChucDanh) ? "" : $"· {tv.ChucDanh}")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<!-- =========================================================
+     KHỐI 5: KHU VỰC LÀM VIỆC & TÁC VỤ THEO QUYỀN
+     ========================================================= -->
+<section id="tac-vu" class="poster-section mb-4">
+    <div class="poster-section-label font-mono-tech"><i class="bi bi-wrench-adjustable-circle-fill"></i> KHỐI 05 · KHU VỰC LÀM VIỆC</div>
+    <h3 class="fw-bold mb-3">Tác vụ Nghiệp vụ của Dự án</h3>
+
+    <div class="row g-4">
+        @if (coQuyenNhatKy)
+        {
+            <div class="col-md-4">
+                <a asp-controller="NhatKy" asp-action="Index" asp-route-maCt="@Model.MaCt" class="poster-action-card">
+                    <div>
+                        <span class="qlct-stat-icon icon-green mb-3">
+                            <i class="bi bi-journal-check"></i>
+                        </span>
+                        <h5 class="fw-bold mb-2">Nhật ký Thi công</h5>
+                        <p class="text-muted small mb-0">
+                            Ghi nhận diễn biến hiện trường, thời tiết, số lượng nhân công, sự cố và cập nhật % hoàn thành công trình.
+                        </p>
+                    </div>
+                    <div class="mt-4 d-flex justify-content-between align-items-center fw-bold small" style="color: var(--qlct-emerald);">
+                        <span>Mở Nhật ký (@Model.TongSoNhatKy bản ghi)</span>
+                        <i class="bi bi-arrow-right-square-fill fs-5"></i>
+                    </div>
+                </a>
+            </div>
+        }
+
+        <div class="col-md-4">
+            <a asp-controller="VatTu" asp-action="Index" asp-route-maCt="@Model.MaCt" class="poster-action-card">
+                <div>
+                    <span class="qlct-stat-icon icon-accent mb-3">
+                        <i class="bi bi-box-seam-fill"></i>
+                    </span>
+                    <h5 class="fw-bold mb-2">@(laPhongVatTu ? "Duyệt Phiếu Vật tư" : "Phiếu Yêu cầu Vật tư")</h5>
+                    <p class="text-muted small mb-0">
+                        @(laPhongVatTu
+                            ? "Kiểm tra, phê duyệt hoặc từ chối các phiếu yêu cầu cấp vật tư từ công trường."
+                            : "Lập phiếu đề nghị cấp vật tư phục vụ thi công và theo dõi trạng thái phê duyệt.")
+                    </p>
+                </div>
+                <div class="mt-4 d-flex justify-content-between align-items-center fw-bold small" style="color: var(--qlct-accent);">
+                    <span>@(coQuyenLapVatTu ? "Quản lý Phiếu Vật tư" : "Xem & Duyệt Phiếu") (@Model.TongPhieuVatTu)</span>
+                    <i class="bi bi-arrow-right-square-fill fs-5"></i>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-md-4">
+            <a asp-controller="CongTrinh" asp-action="Details" asp-route-id="@Model.MaCt" class="poster-action-card">
+                <div>
+                    <span class="qlct-stat-icon icon-cobalt mb-3">
+                        <i class="bi bi-bar-chart-line-fill"></i>
+                    </span>
+                    <h5 class="fw-bold mb-2">Thống kê &amp; Chi tiết Hồ sơ</h5>
+                    <p class="text-muted small mb-0">
+                        Xem số liệu tổng hợp trực tiếp từ hàm thống kê PostgreSQL và danh sách Ban chỉ huy công trường.
+                    </p>
+                </div>
+                <div class="mt-4 d-flex justify-content-between align-items-center fw-bold small" style="color: var(--qlct-cobalt);">
+                    <span>Xem thống kê công trình</span>
+                    <i class="bi bi-arrow-right-square-fill fs-5"></i>
+                </div>
+            </a>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,302 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using QLCT.DTO;
+using QLCT.Web.Models;
+using QLCT.Web.Services;
+
+namespace QLCT.Web.Controllers
+{
+    public class CongTrinhController : Controller
+    {
+        private readonly ApiService _api;
+
+        public CongTrinhController(ApiService api)
+        {
+            _api = api;
+        }
+
+        private NguoiDungResponseDTO? LayUserHienTai()
+        {
+            return SessionHelper.GetUser(HttpContext.Session);
+        }
+
+        private static bool CoQuyenQuanLyCongTrinh(NguoiDungResponseDTO? user)
+        {
+            return user != null && (SessionHelper.IsAdminOrManager(user) || SessionHelper.IsPhongThiCong(user));
+        }
+
+        // 1. Danh sách & tìm kiếm công trình
+        [HttpGet]
+        public async Task<IActionResult> Index(string? tuKhoa = null)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            List<CongTrinhDTO> dsCongTrinh;
+            if (SessionHelper.IsUser(user))
+            {
+                // Nhân sự thường (User) chỉ xem được các công trình đang được phân công ('Đang tham gia')
+                var cuaToiRes = await _api.GetAsync<List<DuAnCuaToiDTO>>($"api/CongTrinh/cua-toi/{user.MaNd}");
+                if (!cuaToiRes.ThanhCong)
+                    TempData["Error"] = cuaToiRes.ThongBao;
+
+                var list = (cuaToiRes.DuLieu ?? new List<DuAnCuaToiDTO>())
+                    .Select(d => new CongTrinhDTO
+                    {
+                        MaCt = d.MaCt,
+                        TenCongTrinh = d.TenCongTrinh,
+                        ChuDauTu = d.ChuDauTu,
+                        DiaDiem = d.DiaDiem,
+                        GiaTriHopDong = d.GiaTriHopDong,
+                        NgayKhoiTao = d.NgayKhoiTao,
+                        NgayKhoiCong = d.NgayKhoiCong,
+                        NgayHoanThanhDuKien = d.NgayHoanThanhDuKien,
+                        ThoiGianThucHien = d.ThoiGianThucHien,
+                        MucTieu = d.MucTieu,
+                        TomLuoc = d.TomLuoc,
+                        TrangThai = d.TrangThai
+                    });
+
+                if (!string.IsNullOrWhiteSpace(tuKhoa))
+                {
+                    string kw = tuKhoa.Trim();
+                    list = list.Where(ct =>
+                        ct.MaCt.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                        ct.TenCongTrinh.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                        ct.ChuDauTu.Contains(kw, StringComparison.OrdinalIgnoreCase));
+                }
+
+                dsCongTrinh = list.ToList();
+            }
+            else
+            {
+                string endpoint = string.IsNullOrWhiteSpace(tuKhoa)
+                    ? "api/CongTrinh"
+                    : $"api/CongTrinh?tuKhoa={Uri.EscapeDataString(tuKhoa.Trim())}";
+
+                var result = await _api.GetAsync<List<CongTrinhDTO>>(endpoint);
+                if (!result.ThanhCong)
+                    TempData["Error"] = result.ThongBao;
+
+                dsCongTrinh = result.DuLieu ?? new List<CongTrinhDTO>();
+            }
+
+            ViewBag.TuKhoa = tuKhoa;
+            return View(dsCongTrinh);
+        }
+
+        // 2. Chi tiết công trình + Thống kê (Function SQL) + Ban chỉ huy
+        [HttpGet]
+        public async Task<IActionResult> Details(string id)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            if (SessionHelper.IsUser(user))
+            {
+                var cuaToiRes = await _api.GetAsync<List<DuAnCuaToiDTO>>($"api/CongTrinh/cua-toi/{user.MaNd}");
+                bool duocPhanCong = cuaToiRes.DuLieu?.Any(x =>
+                    string.Equals(x.MaCt, id?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? false;
+
+                if (!duocPhanCong)
+                {
+                    TempData["Error"] = $"Bạn không có quyền xem chi tiết công trình '{id}' vì chưa được phân công hoặc đã bị thu hồi quyền.";
+                    return RedirectToAction("Index", "DuAnCuaToi");
+                }
+            }
+
+            var ctRes = await _api.GetAsync<CongTrinhDTO>($"api/CongTrinh/{Uri.EscapeDataString(id)}");
+            if (!ctRes.ThanhCong || ctRes.DuLieu == null)
+            {
+                TempData["Error"] = ctRes.ThongBao;
+                return RedirectToAction(nameof(Index));
+            }
+
+            var thongKeTask = _api.GetAsync<ThongKeCongTrinhDTO>($"api/CongTrinh/{Uri.EscapeDataString(id)}/thong-ke");
+            var banChiHuyTask = _api.GetAsync<List<PhanCongDTO>>($"api/CongTrinh/{Uri.EscapeDataString(id)}/phan-cong");
+            var nhanSuTask = _api.GetAsync<List<NguoiDungResponseDTO>>("api/NguoiDung");
+
+            await Task.WhenAll(thongKeTask, banChiHuyTask, nhanSuTask);
+
+            var vm = new CongTrinhDetailsViewModel
+            {
+                CongTrinh = ctRes.DuLieu,
+                ThongKe = thongKeTask.Result.DuLieu,
+                BanChiHuy = banChiHuyTask.Result.DuLieu ?? new List<PhanCongDTO>(),
+                DanhSachNhanSu = (nhanSuTask.Result.DuLieu ?? new List<NguoiDungResponseDTO>())
+                    .Where(u => u.TrangThai == "Hoạt động" && !SessionHelper.IsAdminOrManager(u))
+                    .ToList()
+            };
+
+            return View(vm);
+        }
+
+        // 2b. Manager/Admin khởi tạo dự án mới đầy đủ trường Poster (POST /api/CongTrinh/khoi-tao)
+        [HttpGet]
+        public IActionResult KhoiTao()
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!CoQuyenQuanLyCongTrinh(user))
+            {
+                TempData["Error"] = "Bạn không có quyền khởi tạo dự án mới.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            return View(new KhoiTaoDuAnDTO
+            {
+                NgayKhoiTao = DateOnly.FromDateTime(DateTime.Today),
+                NgayKhoiCong = DateOnly.FromDateTime(DateTime.Today.AddDays(7)),
+                NgayHoanThanhDuKien = DateOnly.FromDateTime(DateTime.Today.AddMonths(6)),
+                ThoiGianThucHien = "6 tháng",
+                TrangThai = "Đang triển khai"
+            });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> KhoiTao(KhoiTaoDuAnDTO dto)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!CoQuyenQuanLyCongTrinh(user))
+            {
+                TempData["Error"] = "Bạn không có quyền khởi tạo dự án mới.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            dto.NguoiTaoId = user.MaNd;
+            var res = await _api.PostDataAsync<CongTrinhDTO>("api/CongTrinh/khoi-tao", dto);
+            if (!res.ThanhCong)
+            {
+                ViewBag.Error = res.ThongBao;
+                return View(dto);
+            }
+
+            TempData["Success"] = $"{res.ThongBao} Bạn có thể phân công nhân sự ngay cho dự án {dto.MaCt.ToUpper()}.";
+            return RedirectToAction("Index", "PhanCong", new { maCt = dto.MaCt.Trim().ToUpper() });
+        }
+
+        // 3. Thêm mới công trình (giữ tương thích luồng cũ)
+        [HttpGet]
+        public IActionResult Create()
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!CoQuyenQuanLyCongTrinh(user))
+            {
+                TempData["Error"] = "Chỉ Admin, Manager và Phòng Thi công mới được thêm hồ sơ công trình.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var model = new CongTrinhDTO
+            {
+                NgayKhoiTao = DateOnly.FromDateTime(DateTime.Today),
+                NgayKhoiCong = DateOnly.FromDateTime(DateTime.Today),
+                NgayHoanThanhDuKien = DateOnly.FromDateTime(DateTime.Today.AddMonths(6)),
+                TrangThai = "Đang triển khai"
+            };
+            return View(model);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create(CongTrinhDTO dto)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!CoQuyenQuanLyCongTrinh(user))
+            {
+                TempData["Error"] = "Bạn không có quyền thêm công trình.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            dto.NguoiTaoId = user.MaNd;
+            var result = await _api.PostAsync("api/CongTrinh", dto);
+            if (!result.ThanhCong)
+            {
+                ViewBag.Error = result.ThongBao;
+                return View(dto);
+            }
+
+            TempData["Success"] = result.ThongBao;
+            return RedirectToAction(nameof(Index));
+        }
+
+        // 4. Cập nhật công trình
+        [HttpGet]
+        public async Task<IActionResult> Edit(string id)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!CoQuyenQuanLyCongTrinh(user))
+            {
+                TempData["Error"] = "Chỉ Admin, Manager và Phòng Thi công mới được cập nhật công trình.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var result = await _api.GetAsync<CongTrinhDTO>($"api/CongTrinh/{Uri.EscapeDataString(id)}");
+            if (!result.ThanhCong || result.DuLieu == null)
+            {
+                TempData["Error"] = result.ThongBao;
+                return RedirectToAction(nameof(Index));
+            }
+
+            return View(result.DuLieu);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Edit(string id, CongTrinhDTO dto)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!CoQuyenQuanLyCongTrinh(user))
+            {
+                TempData["Error"] = "Bạn không có quyền cập nhật công trình.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            dto.MaCt = id;
+            var result = await _api.PutAsync($"api/CongTrinh/{Uri.EscapeDataString(id)}", dto);
+            if (!result.ThanhCong)
+            {
+                ViewBag.Error = result.ThongBao;
+                return View(dto);
+            }
+
+            TempData["Success"] = result.ThongBao;
+            return RedirectToAction(nameof(Index));
+        }
+
+        // 5. Xóa công trình (chỉ Admin)
+        [HttpPost]
+        public async Task<IActionResult> Delete(string id)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!SessionHelper.IsAdmin(user))
+            {
+                TempData["Error"] = "Chỉ Admin mới có quyền xóa hồ sơ công trình.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var result = await _api.DeleteAsync($"api/CongTrinh/{Uri.EscapeDataString(id)}");
+            TempData[result.ThanhCong ? "Success" : "Error"] = result.ThongBao;
+            return RedirectToAction(nameof(Index));
+        }
+
+        // 6. Phân công nhân sự vào Ban chỉ huy (giữ tương thích luồng cũ)
+        [HttpPost]
+        public async Task<IActionResult> ThemPhanCong(PhanCongDTO dto)
+        {
+            var user = LayUserHienTai();
+            if (user == null) return RedirectToAction("Login", "Account");
+            if (!CoQuyenQuanLyCongTrinh(user))
+            {
+                TempData["Error"] = "Bạn không có quyền phân công nhân sự.";
+                return RedirectToAction(nameof(Details), new { id = dto.MaCt });
+            }
+
+            var result = await _api.PostAsync("api/CongTrinh/phan-cong", dto);
+            TempData[result.ThanhCong ? "Success" : "Error"] = result.ThongBao;
+            return RedirectToAction(nameof(Details), new { id = dto.MaCt });
+        }
+    }
+}

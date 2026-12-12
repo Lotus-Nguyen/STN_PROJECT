@@ -1,0 +1,83 @@
+@model QLCT.DTO.KhoiTaoDuAnDTO
+@{
+    ViewData["Title"] = "Khởi tạo Dự án mới";
+}
+
+<div class="qlct-page-header d-flex justify-content-between align-items-center">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-kanban-fill"></i> Không gian Manager</span>
+        <h3 class="fw-bold mb-1">Khởi tạo Dự án / Công trình mới</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Nhập đầy đủ mã dự án, thời gian thực hiện, mục tiêu và tóm lược để hiển thị trên Poster dự án.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Danh sách dự án</a>
+</div>
+
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-danger border-0 shadow-sm"><i class="bi bi-exclamation-triangle-fill me-2"></i>@ViewBag.Error</div>
+}
+
+<form asp-action="KhoiTao" method="post">
+    <div class="qlct-card p-4">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Mã dự án <span class="text-danger">*</span></label>
+                <input asp-for="MaCt" class="form-control" placeholder="VD: CT_2026_01" maxlength="20" required />
+            </div>
+            <div class="col-md-9">
+                <label class="form-label fw-semibold small">Tên dự án / công trình <span class="text-danger">*</span></label>
+                <input asp-for="TenCongTrinh" class="form-control" placeholder="VD: Khu Văn phòng Thương mại Sao Trung Nam" required />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Chủ đầu tư <span class="text-danger">*</span></label>
+                <input asp-for="ChuDauTu" class="form-control" placeholder="VD: Công ty TNHH BĐS Sao Trung Nam" required />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Địa điểm thi công</label>
+                <input asp-for="DiaDiem" class="form-control" placeholder="VD: 199/30D Lê Quang Định, TP.HCM" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Giá trị hợp đồng (VNĐ) <span class="text-danger">*</span></label>
+                <input asp-for="GiaTriHopDong" type="number" step="any" min="1" class="form-control" placeholder="12500000000" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Ngày khởi tạo</label>
+                <input asp-for="NgayKhoiTao" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Ngày khởi công <span class="text-danger">*</span></label>
+                <input asp-for="NgayKhoiCong" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Hoàn thành dự kiến <span class="text-danger">*</span></label>
+                <input asp-for="NgayHoanThanhDuKien" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Thời gian thực hiện</label>
+                <input asp-for="ThoiGianThucHien" class="form-control" placeholder="VD: 6 tháng / 154 ngày" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Trạng thái ban đầu</label>
+                <select asp-for="TrangThai" class="form-select">
+                    <option value="Đang triển khai">Đang triển khai</option>
+                    <option value="Tạm dừng">Tạm dừng</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold small">Mục tiêu dự án <span class="text-warning">(hiển thị nổi bật trên Poster)</span></label>
+                <textarea asp-for="MucTieu" class="form-control" rows="3" placeholder="VD: Hoàn thành phần kết cấu và hoàn thiện cơ bản đúng tiến độ 154 ngày, đảm bảo chất lượng và tuyệt đối an toàn lao động..."></textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold small">Tóm lược &amp; Mô tả dự án</label>
+                <textarea asp-for="TomLuoc" class="form-control" rows="4" placeholder="Mô tả tổng quan quy mô công trình, các hạng mục chính, phạm vi công việc và lưu ý triển khai..."></textarea>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4 pt-3 border-top">
+            <button type="submit" class="btn btn-amber px-4">
+                <i class="bi bi-rocket-takeoff-fill me-1"></i>Khởi tạo dự án &amp; Chuyển sang phân công
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary px-4">Hủy</a>
+        </div>
+    </div>
+</form>

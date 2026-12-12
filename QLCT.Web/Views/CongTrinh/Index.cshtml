@@ -1,0 +1,117 @@
+@model List<QLCT.DTO.CongTrinhDTO>
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = "Danh sách Dự án & Hồ sơ Công trình";
+    var currentUser = SessionHelper.GetUser(Context.Session);
+    bool coQuyenQuanLy = currentUser != null && (SessionHelper.IsAdminOrManager(currentUser) || SessionHelper.IsPhongThiCong(currentUser));
+    bool laAdminHoacManager = SessionHelper.IsAdminOrManager(currentUser);
+    bool laAdmin = SessionHelper.IsAdmin(currentUser);
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-kanban-fill"></i> Quản lý dự án</span>
+        <h3 class="fw-bold mb-1">Danh sách Dự án &amp; Hồ sơ Công trình</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Tra cứu hồ sơ, khởi tạo dự án mới, xem thống kê tiến độ và điều phối nhân sự tham gia.</p>
+    </div>
+    @if (coQuyenQuanLy)
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="KhoiTao" class="btn btn-amber px-4">
+                <i class="bi bi-rocket-takeoff-fill me-1"></i>Khởi tạo dự án mới
+            </a>
+            @if (laAdminHoacManager)
+            {
+                <a asp-controller="PhanCong" asp-action="Index" class="btn btn-outline-light px-3">
+                    <i class="bi bi-person-check-fill me-1"></i>Phân công nhân sự
+                </a>
+            }
+        </div>
+    }
+</div>
+
+<div class="qlct-card p-3 mb-3">
+    <form asp-action="Index" method="get" class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <input type="text" name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control form-control-sm"
+                   placeholder="Tìm theo mã công trình, tên công trình hoặc chủ đầu tư..." />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-navy btn-sm px-3"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+            @if (!string.IsNullOrEmpty(ViewBag.TuKhoa as string))
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0">
+            <thead>
+                <tr>
+                    <th>Mã CT</th>
+                    <th>Tên dự án &amp; Chủ đầu tư</th>
+                    <th class="text-end">Giá trị HĐ (VNĐ)</th>
+                    <th>Thời gian thực hiện</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Không có công trình nào phù hợp.</td>
+                    </tr>
+                }
+                @foreach (var item in Model)
+                {
+                    string pillClass = item.TrangThai == "Hoàn thành"
+                        ? "status-pill-success"
+                        : (item.TrangThai == "Tạm dừng" ? "status-pill-warning" : "status-pill-info");
+                    <tr>
+                        <td><span class="badge bg-dark px-2 py-1">@item.MaCt</span></td>
+                        <td>
+                            <div class="fw-bold">@item.TenCongTrinh</div>
+                            <div class="small text-muted">@item.ChuDauTu @(string.IsNullOrEmpty(item.DiaDiem) ? "" : $"· {item.DiaDiem}")</div>
+                        </td>
+                        <td class="text-end fw-semibold">@item.GiaTriHopDong.ToString("N0")</td>
+                        <td class="small">
+                            <div>@item.NgayKhoiCong.ToString("dd/MM/yyyy") → @item.NgayHoanThanhDuKien.ToString("dd/MM/yyyy")</div>
+                            @if (!string.IsNullOrEmpty(item.ThoiGianThucHien))
+                            {
+                                <span class="text-muted">@item.ThoiGianThucHien</span>
+                            }
+                        </td>
+                        <td><span class="status-pill @pillClass">@item.TrangThai</span></td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Details" asp-route-id="@item.MaCt" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-bar-chart-line me-1"></i>Chi tiết
+                            </a>
+                            @if (laAdminHoacManager)
+                            {
+                                <a asp-controller="PhanCong" asp-action="Index" asp-route-maCt="@item.MaCt" class="btn btn-outline-success btn-sm">
+                                    <i class="bi bi-people me-1"></i>Phân công
+                                </a>
+                            }
+                            @if (coQuyenQuanLy)
+                            {
+                                <a asp-action="Edit" asp-route-id="@item.MaCt" class="btn btn-outline-warning btn-sm">Sửa</a>
+                            }
+                            @if (laAdmin)
+                            {
+                                <form asp-action="Delete" asp-route-id="@item.MaCt" method="post"
+                                      onsubmit="return confirm('Xác nhận xóa công trình @item.MaCt? Toàn bộ nhật ký và phiếu vật tư liên quan sẽ bị xóa.');"
+                                      class="d-inline">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

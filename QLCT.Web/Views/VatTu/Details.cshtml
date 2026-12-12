@@ -1,0 +1,96 @@
+@model QLCT.DTO.PhieuVatTuDTO
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = $"Chi tiết Phiếu #{Model.MaPhieu}";
+    var currentUser = SessionHelper.GetUser(Context.Session);
+    bool coQuyenDuyet = currentUser != null && (currentUser.MaVaiTro == 1 || currentUser.MaVaiTro == 3);
+    string badgeClass = Model.TrangThaiDuyet == "Đã duyệt"
+        ? "bg-success"
+        : (Model.TrangThaiDuyet == "Từ chối" ? "bg-danger" : "bg-warning text-dark");
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">
+        Phiếu Yêu cầu Vật tư #@Model.MaPhieu
+        <span class="badge @badgeClass fs-6 ms-2">@Model.TrangThaiDuyet</span>
+    </h4>
+    <div class="d-flex gap-2">
+        <a asp-controller="CongTrinh" asp-action="Details" asp-route-id="@Model.MaCt" class="btn btn-outline-primary btn-sm">Xem công trình @Model.MaCt</a>
+        <a asp-action="Index" class="btn btn-secondary btn-sm">Quay lại danh sách</a>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white fw-bold">Thông tin chung</div>
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-md-4"><strong>Công trình:</strong> @Model.MaCt</div>
+            <div class="col-md-4"><strong>Người yêu cầu:</strong> @Model.TenNguoiYeuCau</div>
+            <div class="col-md-4"><strong>Ngày lập:</strong> @string.Format("{0:dd/MM/yyyy HH:mm}", Model.NgayLap)</div>
+            <div class="col-12"><strong>Ghi chú:</strong> @(string.IsNullOrEmpty(Model.GhiChu) ? "Không có" : Model.GhiChu)</div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-dark text-white fw-bold">Danh sách Vật tư yêu cầu</div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 10%">STT</th>
+                    <th>Tên vật tư</th>
+                    <th>Đơn vị tính</th>
+                    <th class="text-end">Số lượng yêu cầu</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.ChiTietVatTus == null || Model.ChiTietVatTus.Count == 0)
+                {
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-3">Không có chi tiết vật tư.</td>
+                    </tr>
+                }
+                else
+                {
+                    int stt = 1;
+                    foreach (var ct in Model.ChiTietVatTus)
+                    {
+                        <tr>
+                            <td>@(stt++)</td>
+                            <td class="fw-semibold">@ct.TenVatTu</td>
+                            <td>@ct.DonViTinh</td>
+                            <td class="text-end fw-bold">@ct.SoLuongYeuCau</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (coQuyenDuyet && Model.TrangThaiDuyet == "Chờ duyệt")
+{
+    <div class="card shadow-sm border-0 border-start border-warning border-4">
+        <div class="card-header bg-white fw-bold">Xử lý Phê duyệt Phiếu (Phòng Vật tư / Admin)</div>
+        <div class="card-body">
+            <form asp-action="Duyet" asp-route-id="@Model.MaPhieu" method="post">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Ghi chú phê duyệt (không bắt buộc)</label>
+                    <input type="text" name="ghiChu" class="form-control"
+                           placeholder="VD: Đã xác nhận tồn kho, cho xuất vật tư ngày mai" />
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="trangThaiDuyet" value="Đã duyệt" class="btn btn-success"
+                            onclick="return confirm('Xác nhận DUYỆT phiếu vật tư #@Model.MaPhieu?');">
+                        Duyệt phiếu
+                    </button>
+                    <button type="submit" name="trangThaiDuyet" value="Từ chối" class="btn btn-danger"
+                            onclick="return confirm('Xác nhận TỪ CHỐI phiếu vật tư #@Model.MaPhieu?');">
+                        Từ chối phiếu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

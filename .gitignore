@@ -1,0 +1,24 @@
+﻿# Visual Studio / .NET build outputs
+bin/
+obj/
+.vs/
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+*.cache
+*.log
+TestResults/
+
+# Local secrets & environment-specific configs
+**/appsettings.Development.json
+**/appsettings.Local.json
+.env
+.env.*
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp

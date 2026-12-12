@@ -1,0 +1,149 @@
+@model QLCT.Web.Models.CongTrinhDetailsViewModel
+@using System.Globalization
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = $"Chi tiết {Model.CongTrinh.MaCt}";
+    var ct = Model.CongTrinh;
+    var tk = Model.ThongKe;
+    var currentUser = SessionHelper.GetUser(Context.Session);
+    bool coQuyenPhanCong = currentUser != null && (SessionHelper.IsAdminOrManager(currentUser) || SessionHelper.IsPhongThiCong(currentUser));
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="fw-bold mb-0">@ct.MaCt — @ct.TenCongTrinh</h4>
+        <small class="text-muted">Chủ đầu tư: @ct.ChuDauTu | Địa điểm: @(string.IsNullOrEmpty(ct.DiaDiem) ? "Chưa cập nhật" : ct.DiaDiem)</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="NhatKy" asp-action="Index" asp-route-maCt="@ct.MaCt" class="btn btn-success btn-sm">Nhật ký thi công</a>
+        <a asp-controller="VatTu" asp-action="Index" asp-route-maCt="@ct.MaCt" class="btn btn-info text-white btn-sm">Phiếu vật tư</a>
+        <a asp-action="Index" class="btn btn-secondary btn-sm">Quay lại</a>
+    </div>
+</div>
+
+<!-- 1. Bảng chỉ số Thống kê từ Function PostgreSQL (fn_thong_ke_cong_trinh) -->
+@if (tk != null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm border-start border-primary border-4">
+                <div class="card-body">
+                    <div class="text-muted small">Tiến độ hiện tại</div>
+                    <h3 class="fw-bold text-primary mb-1">@tk.TienDoHienTai%</h3>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar" style="width: @tk.TienDoHienTai.ToString(CultureInfo.InvariantCulture)%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm border-start border-success border-4">
+                <div class="card-body">
+                    <div class="text-muted small">Trạng thái</div>
+                    <h5 class="fw-bold text-success mt-2 mb-0">@tk.TrangThai</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm border-start border-info border-4">
+                <div class="card-body">
+                    <div class="text-muted small">Tổng số nhật ký</div>
+                    <h3 class="fw-bold text-info mb-0">@tk.TongSoNhatKy</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm border-start border-warning border-4">
+                <div class="card-body">
+                    <div class="text-muted small">Phiếu vật tư (Đã duyệt / Tổng)</div>
+                    <h3 class="fw-bold text-warning mb-0">@tk.SoPhieuDaDuyet / @tk.TongPhieuVatTu</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- 2. Thông tin chi tiết hồ sơ -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white fw-bold">Thông tin Hợp đồng & Thời gian</div>
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-md-4"><strong>Giá trị hợp đồng:</strong> @ct.GiaTriHopDong.ToString("N0") VNĐ</div>
+            <div class="col-md-4"><strong>Ngày khởi công:</strong> @ct.NgayKhoiCong.ToString("dd/MM/yyyy")</div>
+            <div class="col-md-4"><strong>Hoàn thành dự kiến:</strong> @ct.NgayHoanThanhDuKien.ToString("dd/MM/yyyy")</div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Ban chỉ huy công trường & Phân công nhân sự -->
+<div class="row g-4">
+    <div class="@(coQuyenPhanCong ? "col-md-7" : "col-12")">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white fw-bold">Ban chỉ huy Công trường</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã ND</th>
+                            <th>Họ và tên</th>
+                            <th>Vai trò trong công trình</th>
+                            <th>Ngày tham gia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.BanChiHuy.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Chưa phân công nhân sự nào.</td>
+                            </tr>
+                        }
+                        @foreach (var pc in Model.BanChiHuy)
+                        {
+                            <tr>
+                                <td>@pc.MaNd</td>
+                                <td class="fw-semibold">@pc.HoTen</td>
+                                <td><span class="badge bg-secondary">@pc.VaiTroTrongCt</span></td>
+                                <td>@pc.NgayThamGia.ToString("dd/MM/yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @if (coQuyenPhanCong)
+    {
+        <div class="col-md-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white fw-bold">Phân công Nhân sự mới</div>
+                <div class="card-body">
+                    <form asp-action="ThemPhanCong" method="post">
+                        <input type="hidden" name="MaCt" value="@ct.MaCt" />
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Chọn nhân sự</label>
+                            <select name="MaNd" class="form-select" required>
+                                <option value="">-- Chọn nhân sự --</option>
+                                @foreach (var ns in Model.DanhSachNhanSu)
+                                {
+                                    <option value="@ns.MaNd">@ns.HoTen (@ns.TenVaiTro)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Vai trò trong công trình</label>
+                            <input type="text" name="VaiTroTrongCt" class="form-control"
+                                   placeholder="VD: Chỉ huy trưởng, Kỹ sư giám sát..." required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Ngày tham gia</label>
+                            <input type="date" name="NgayThamGia" value="@DateTime.Today.ToString("yyyy-MM-dd")"
+                                   class="form-control" required />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Xác nhận phân công</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+</div>

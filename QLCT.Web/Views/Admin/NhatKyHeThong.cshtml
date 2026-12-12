@@ -1,0 +1,81 @@
+@model List<QLCT.DTO.NhatKyHeThongDTO>
+@{
+    ViewData["Title"] = "Nhật ký Hệ thống";
+    string? hanhDong = ViewBag.HanhDong as string;
+    int soLuong = ViewBag.SoLuong != null ? (int)ViewBag.SoLuong : 100;
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-activity"></i> Truy vết bảo mật</span>
+        <h3 class="fw-bold mb-1">Nhật ký Thao tác Hệ thống</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Chỉ ghi nhận (append-only): theo dõi mọi hành động đăng nhập, phân quyền Manager, nhân sự và dự án.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Về Dashboard</a>
+</div>
+
+<div class="qlct-card p-3 mb-3">
+    <form asp-action="NhatKyHeThong" method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold text-muted mb-1">Lọc theo hành động</label>
+            <select name="hanhDong" class="form-select form-select-sm">
+                <option value="">-- Tất cả hành động --</option>
+                @foreach (var actionCode in new[] { "DANG_NHAP", "TAO_TAI_KHOAN_MANAGER", "CAP_QUYEN_MANAGER", "THU_HOI_QUYEN_MANAGER", "KHOA_TAI_KHOAN", "MO_KHOA_TAI_KHOAN", "THU_HOI_TAI_KHOAN", "KICH_HOAT_TAI_KHOAN", "TAO_PHONG_BAN", "CAP_NHAT_PHONG_BAN", "XOA_PHONG_BAN", "TAO_NHAN_SU", "CAP_NHAT_NHAN_SU", "KHOI_TAO_DU_AN", "PHAN_CONG_DU_AN", "CAP_NHAT_PHAN_CONG", "CAP_LAI_PHAN_CONG", "THU_HOI_PHAN_CONG" })
+                {
+                    <option value="@actionCode" selected="@(hanhDong == actionCode)">@actionCode</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Số dòng tối đa</label>
+            <input type="number" name="soLuong" value="@soLuong" min="10" max="500" class="form-control form-control-sm" />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-navy btn-sm px-3"><i class="bi bi-funnel me-1"></i>Lọc</button>
+            <a asp-action="NhatKyHeThong" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0">
+            <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Người thực hiện</th>
+                    <th>Hành động</th>
+                    <th>Đối tượng</th>
+                    <th>Mô tả chi tiết</th>
+                    <th>Giá trị cũ → mới</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Không có bản ghi nhật ký nào phù hợp.</td></tr>
+                }
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="small text-nowrap text-muted">@item.ThoiGian.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td class="fw-semibold small">@(item.TenNguoiThucHien ?? "Hệ thống")</td>
+                        <td><span class="status-pill status-pill-dark">@item.HanhDong</span></td>
+                        <td class="small"><code>@item.DoiTuong</code> @(string.IsNullOrEmpty(item.DoiTuongId) ? "" : $"#{item.DoiTuongId}")</td>
+                        <td class="small">@item.MoTa</td>
+                        <td class="small text-muted">
+                            @if (!string.IsNullOrEmpty(item.DuLieuCu) || !string.IsNullOrEmpty(item.DuLieuMoi))
+                            {
+                                <span>@(item.DuLieuCu ?? "—") <i class="bi bi-arrow-right mx-1"></i> <strong>@(item.DuLieuMoi ?? "—")</strong></span>
+                            }
+                            else
+                            {
+                                <span>—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,60 @@
+@model QLCT.DTO.NguoiDungResponseDTO
+@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<div class="p-4 mb-4 bg-white rounded-3 shadow-sm border">
+    <h3 class="fw-bold text-primary mb-1">Hệ thống Quản lý Công trình Xây dựng</h3>
+    <p class="text-muted mb-0">
+        Đang đăng nhập với tài khoản: <strong>@Model.HoTen</strong> (@Model.TenDangNhap) — Vai trò:
+        <span class="badge bg-primary">@Model.TenVaiTro</span>
+    </p>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Hồ sơ Công trình</h5>
+                <p class="card-text text-muted small">Xem danh sách, thêm/sửa hồ sơ, phân công Ban chỉ huy và thống kê tiến độ.</p>
+                <a asp-controller="CongTrinh" asp-action="Index" class="btn btn-primary btn-sm">Truy cập</a>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.MaVaiTro == 1 || Model.MaVaiTro == 2)
+    {
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold">Nhật ký Thi công</h5>
+                    <p class="card-text text-muted small">Ghi nhận nhân công, thời tiết, sự cố và cập nhật tỷ lệ hoàn thành công trình.</p>
+                    <a asp-controller="NhatKy" asp-action="Index" class="btn btn-success btn-sm">Truy cập</a>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Phiếu Yêu cầu Vật tư</h5>
+                <p class="card-text text-muted small">Lập phiếu xin cấp vật tư từ công trường và duyệt/từ chối phiếu theo phân quyền.</p>
+                <a asp-controller="VatTu" asp-action="Index" class="btn btn-info text-white btn-sm">Truy cập</a>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.MaVaiTro == 1)
+    {
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0 border-start border-warning border-4">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold">Quản lý Tài khoản</h5>
+                    <p class="card-text text-muted small">Dành riêng cho Admin: xem danh sách, tạo mới và xóa tài khoản nhân sự.</p>
+                    <a asp-controller="NguoiDung" asp-action="Index" class="btn btn-warning btn-sm">Truy cập</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,28 @@
+# Stage 1: Build QLCT.API (.NET 8)
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY ASP.NET/QuanLyCongTrinh/QLCT.DTO/QLCT.DTO.csproj ASP.NET/QuanLyCongTrinh/QLCT.DTO/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.DAO/QLCT.DAO.csproj ASP.NET/QuanLyCongTrinh/QLCT.DAO/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.BUS/QLCT.BUS.csproj ASP.NET/QuanLyCongTrinh/QLCT.BUS/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.API/QLCT.API.csproj ASP.NET/QuanLyCongTrinh/QLCT.API/
+
+RUN dotnet restore ASP.NET/QuanLyCongTrinh/QLCT.API/QLCT.API.csproj
+
+COPY ASP.NET/QuanLyCongTrinh/QLCT.DTO/ ASP.NET/QuanLyCongTrinh/QLCT.DTO/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.DAO/ ASP.NET/QuanLyCongTrinh/QLCT.DAO/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.BUS/ ASP.NET/QuanLyCongTrinh/QLCT.BUS/
+COPY ASP.NET/QuanLyCongTrinh/QLCT.API/ ASP.NET/QuanLyCongTrinh/QLCT.API/
+
+RUN dotnet publish ASP.NET/QuanLyCongTrinh/QLCT.API/QLCT.API.csproj -c Release -o /app/publish --no-restore
+
+# Stage 2: Runtime
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish .
+
+ENV ASPNETCORE_ENVIRONMENT=Production
+ENV EnableSwagger=true
+EXPOSE 8080
+
+ENTRYPOINT ["sh", "-c", "exec dotnet QLCT.API.dll --urls http://0.0.0.0:${PORT:-8080}"]

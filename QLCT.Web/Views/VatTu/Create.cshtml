@@ -1,0 +1,124 @@
+@model QLCT.DTO.TaoPhieuVatTuDTO
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Lập phiếu yêu cầu vật tư";
+    var dsCongTrinh = ViewBag.DanhSachCongTrinh as List<CongTrinhDTO> ?? new List<CongTrinhDTO>();
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white fw-bold">Lập Phiếu Yêu cầu Vật tư mới</div>
+            <div class="card-body">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger py-2">@ViewBag.Error</div>
+                }
+
+                <form asp-action="Create" method="post" id="formTaoPhieu">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Công trình</label>
+                            <select asp-for="MaCt" class="form-select" required>
+                                <option value="">-- Chọn công trình --</option>
+                                @foreach (var ct in dsCongTrinh)
+                                {
+                                    <option value="@ct.MaCt">@ct.MaCt - @ct.TenCongTrinh</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ghi chú yêu cầu</label>
+                            <input asp-for="GhiChu" class="form-control" placeholder="VD: Cấp gấp cho hạng mục đổ sàn tầng 3" />
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Danh sách Chi tiết Vật tư</h6>
+                        <button type="button" class="btn btn-outline-success btn-sm" onclick="themDongVatTu()">
+                            + Thêm dòng vật tư
+                        </button>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-bordered align-middle" id="tblVatTu">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 45%">Tên vật tư</th>
+                                    <th style="width: 22%">Đơn vị tính</th>
+                                    <th style="width: 23%">Số lượng yêu cầu</th>
+                                    <th style="width: 10%" class="text-center">Xóa</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyVatTu">
+                                @for (int i = 0; i < Model.ChiTietVatTus.Count; i++)
+                                {
+                                    <tr>
+                                        <td>
+                                            <input name="ChiTietVatTus[@i].TenVatTu" value="@Model.ChiTietVatTus[i].TenVatTu"
+                                                   class="form-control form-control-sm" placeholder="VD: Xi măng Hà Tiên PCB40" required />
+                                        </td>
+                                        <td>
+                                            <input name="ChiTietVatTus[@i].DonViTinh" value="@Model.ChiTietVatTus[i].DonViTinh"
+                                                   class="form-control form-control-sm" placeholder="VD: Bao, Tấn, m3" required />
+                                        </td>
+                                        <td>
+                                            <input name="ChiTietVatTus[@i].SoLuongYeuCau" value="@Model.ChiTietVatTus[i].SoLuongYeuCau"
+                                                   type="number" step="any" min="0.01" class="form-control form-control-sm" required />
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-outline-danger btn-sm" onclick="xoaDongVatTu(this)">×</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Gửi phiếu yêu cầu</button>
+                        <a asp-action="Index" class="btn btn-secondary">Quay lại</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function themDongVatTu() {
+            const tbody = document.getElementById('tbodyVatTu');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input class="form-control form-control-sm" placeholder="VD: Thép cây D16" required /></td>
+                <td><input class="form-control form-control-sm" placeholder="VD: Cây, Kg" required /></td>
+                <td><input type="number" step="any" min="0.01" value="1" class="form-control form-control-sm" required /></td>
+                <td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm" onclick="xoaDongVatTu(this)">×</button></td>
+            `;
+            tbody.appendChild(tr);
+            capNhatChiSoDong();
+        }
+
+        function xoaDongVatTu(btn) {
+            const tbody = document.getElementById('tbodyVatTu');
+            if (tbody.rows.length <= 1) {
+                alert('Phiếu yêu cầu phải có ít nhất 1 dòng vật tư.');
+                return;
+            }
+            btn.closest('tr').remove();
+            capNhatChiSoDong();
+        }
+
+        // Đánh lại chỉ số [0], [1], [2]... liên tục để ASP.NET Core Model Binding nhận đủ toàn bộ danh sách
+        function capNhatChiSoDong() {
+            const rows = document.querySelectorAll('#tbodyVatTu tr');
+            rows.forEach((row, index) => {
+                const inputs = row.querySelectorAll('input');
+                inputs[0].name = `ChiTietVatTus[${index}].TenVatTu`;
+                inputs[1].name = `ChiTietVatTus[${index}].DonViTinh`;
+                inputs[2].name = `ChiTietVatTus[${index}].SoLuongYeuCau`;
+            });
+        }
+    </script>
+}

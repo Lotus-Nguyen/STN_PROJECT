@@ -1,0 +1,300 @@
+@model QLCT.Web.Models.PhanCongIndexViewModel
+@{
+    ViewData["Title"] = "Phân công Nhân sự vào Dự án";
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-person-check-fill"></i> Điều phối nhân lực</span>
+        <h3 class="fw-bold mb-1">Phân công Nhân sự vào Dự án</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Gán 1 hoặc nhiều nhân sự kèm vai trò, gửi email thông báo độc lập và quản lý lịch sử thu hồi quyền.</p>
+    </div>
+    <a asp-controller="CongTrinh" asp-action="KhoiTao" class="btn btn-amber px-4">
+        <i class="bi bi-plus-circle-fill me-1"></i>Khởi tạo dự án mới
+    </a>
+</div>
+
+<!-- Bộ chọn dự án -->
+<div class="qlct-card p-3 p-md-4 mb-4">
+    <form asp-action="Index" method="get" class="row g-3 align-items-end">
+        <div class="col-md-7">
+            <label class="form-label fw-semibold small text-muted">Chọn dự án cần phân công</label>
+            <select name="maCt" class="form-select" onchange="this.form.submit()">
+                @foreach (var ct in Model.DanhSachCongTrinh)
+                {
+                    <option value="@ct.MaCt" selected="@(Model.MaCtDangChon == ct.MaCt)">
+                        [@ct.MaCt] @ct.TenCongTrinh (@ct.TrangThai)
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-md-5">
+            @if (Model.CongTrinhDangChon != null)
+            {
+                <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                    <span class="status-pill status-pill-success"><i class="bi bi-people-fill"></i> @Model.DangThamGia.Count đang tham gia</span>
+                    <span class="status-pill status-pill-dark"><i class="bi bi-clock-history"></i> @Model.LichSuThuHoi.Count đã thu hồi</span>
+                </div>
+            }
+        </div>
+    </form>
+
+    @if (Model.CongTrinhDangChon != null)
+    {
+        <div class="mt-3 pt-3 border-top row g-2 small text-muted">
+            <div class="col-md-4"><strong class="text-dark">Chủ đầu tư:</strong> @Model.CongTrinhDangChon.ChuDauTu</div>
+            <div class="col-md-4"><strong class="text-dark">Thời gian:</strong> @(Model.CongTrinhDangChon.ThoiGianThucHien ?? $"{Model.CongTrinhDangChon.NgayKhoiCong:dd/MM/yyyy} – {Model.CongTrinhDangChon.NgayHoanThanhDuKien:dd/MM/yyyy}")</div>
+            <div class="col-md-4"><strong class="text-dark">Địa điểm:</strong> @(Model.CongTrinhDangChon.DiaDiem ?? "—")</div>
+        </div>
+    }
+</div>
+
+@if (Model.CongTrinhDangChon != null)
+{
+    <div class="row g-4">
+        <!-- Cột trái: Form phân công 1 hoặc nhiều nhân sự -->
+        <div class="col-lg-5">
+            <div class="qlct-card p-4">
+                <h5 class="fw-bold mb-3 pb-2 border-bottom">
+                    <i class="bi bi-person-plus-fill text-warning me-2"></i>Cấp quyền / Phân công vào [@Model.MaCtDangChon]
+                </h5>
+
+                <form asp-action="GanNhanSu" method="post">
+                    <input type="hidden" name="maCt" value="@Model.MaCtDangChon" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Chọn nhân sự (có thể chọn 1 hoặc nhiều người) <span class="text-danger">*</span></label>
+                        <div class="border p-2 bg-light" style="max-height: 240px; overflow-y: auto; border-radius: var(--qlct-radius);">
+                            @if (Model.DanhSachNhanSuHoatDong.Count == 0)
+                            {
+                                <div class="text-muted small p-2">Không có nhân sự đang hoạt động.</div>
+                            }
+                            @foreach (var ns in Model.DanhSachNhanSuHoatDong)
+                            {
+                                bool daThamGia = Model.DangThamGia.Any(x => x.MaNd == ns.MaNd);
+                                <div class="form-check py-1 px-2 ms-3">
+                                    <input class="form-check-input" type="checkbox" name="danhSachMaNd" value="@ns.MaNd" id="ns_@ns.MaNd" />
+                                    <label class="form-check-label small w-100" for="ns_@ns.MaNd">
+                                        <span class="fw-semibold">@ns.HoTen</span>
+                                        <span class="text-muted">(@ns.TenDangNhap · @(ns.TenPhongBan ?? "—"))</span>
+                                        @if (daThamGia)
+                                        {
+                                            <span class="badge bg-success-subtle text-success ms-1">Đang tham gia</span>
+                                        }
+                                    </label>
+                                </div>
+                            }
+                        </div>
+                        <div class="form-text small">Chọn nhân sự đã tham gia sẽ cập nhật vai trò; chọn người từng thu hồi sẽ tự cấp lại quyền.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Vai trò trong dự án <span class="text-danger">*</span></label>
+                        <input name="vaiTroTrongCt" class="form-control" list="goiYVaiTro" placeholder="VD: Chỉ huy trưởng, Kỹ sư hiện trường, QC..." required />
+                        <datalist id="goiYVaiTro">
+                            <option value="Chỉ huy trưởng"></option>
+                            <option value="Kỹ sư hiện trường"></option>
+                            <option value="Kỹ sư giám sát"></option>
+                            <option value="Cán bộ QC / Chất lượng"></option>
+                            <option value="Cán bộ Vật tư - Kho"></option>
+                            <option value="Cán bộ An toàn lao động"></option>
+                        </datalist>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Ghi chú phân công</label>
+                        <textarea name="ghiChu" class="form-control" rows="2" placeholder="Nhiệm vụ cụ thể trong dự án..."></textarea>
+                    </div>
+
+                    <div class="p-3 bg-light border mb-3" style="border-radius: var(--qlct-radius);">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="guiEmailThongBao" value="true" id="chkMailPc" checked />
+                            <label class="form-check-label small fw-semibold" for="chkMailPc">
+                                Tự động gửi <strong>Email độc lập</strong> đến từng nhân sự được phân công
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-amber w-100 py-2">
+                        <i class="bi bi-send-check-fill me-1"></i>Lưu phân công &amp; Gửi thông báo
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Cột phải: Đang tham gia + Lịch sử thu hồi + Email log -->
+        <div class="col-lg-7 d-flex flex-column gap-4">
+            <!-- Phần 1: Nhân sự đang tham gia -->
+            <div class="qlct-card overflow-hidden">
+                <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-white">
+                    <h6 class="fw-bold mb-0 text-success"><i class="bi bi-check-circle-fill me-2"></i>Nhân sự đang tham gia (@Model.DangThamGia.Count)</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr class="small text-muted">
+                                <th>Nhân sự</th>
+                                <th>Vai trò trong dự án</th>
+                                <th>Ngày tham gia</th>
+                                <th class="text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.DangThamGia.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3 small">Chưa có nhân sự nào được phân công vào dự án này.</td></tr>
+                            }
+                            @foreach (var item in Model.DangThamGia)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold small">@item.HoTen</div>
+                                        <div class="text-muted" style="font-size: 0.78rem;">@(item.TenPhongBan ?? "—") · @(item.Email ?? "Chưa có email")</div>
+                                    </td>
+                                    <td>
+                                        <span class="status-pill status-pill-warning">@item.VaiTroTrongCt</span>
+                                        @if (!string.IsNullOrEmpty(item.GhiChu))
+                                        {
+                                            <div class="small text-muted mt-1">@item.GhiChu</div>
+                                        }
+                                    </td>
+                                    <td class="small text-muted">@(item.NgayThamGia?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-outline-danger btn-sm"
+                                                data-bs-toggle="modal" data-bs-target="#modalThuHoiPc"
+                                                data-mact="@item.MaCt" data-mand="@item.MaNd" data-hoten="@item.HoTen">
+                                            <i class="bi bi-x-circle me-1"></i>Thu hồi
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Phần 2: Lịch sử đã thu hồi -->
+            <div class="qlct-card overflow-hidden">
+                <div class="p-3 border-bottom bg-white">
+                    <h6 class="fw-bold mb-0 text-secondary"><i class="bi bi-clock-history me-2"></i>Lịch sử đã thu hồi quyền (@Model.LichSuThuHoi.Count)</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr class="small text-muted">
+                                <th>Nhân sự</th>
+                                <th>Vai trò trước đây</th>
+                                <th>Ngày thu hồi &amp; Lý do</th>
+                                <th class="text-end">Cấp lại</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.LichSuThuHoi.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3 small">Chưa có lịch sử thu hồi quyền trên dự án này.</td></tr>
+                            }
+                            @foreach (var item in Model.LichSuThuHoi)
+                            {
+                                <tr>
+                                    <td class="fw-semibold small">@item.HoTen</td>
+                                    <td><span class="status-pill status-pill-dark">@item.VaiTroTrongCt</span></td>
+                                    <td class="small text-muted">
+                                        <div>@(item.NgayThuHoi?.ToString("dd/MM/yyyy HH:mm") ?? "—")</div>
+                                        <div>@(item.GhiChu ?? "Không ghi lý do")</div>
+                                    </td>
+                                    <td class="text-end">
+                                        <form asp-action="GanNhanSu" method="post" class="d-inline"
+                                              onsubmit="return confirm('Cấp lại quyền tham gia dự án cho @item.HoTen?');">
+                                            <input type="hidden" name="maCt" value="@item.MaCt" />
+                                            <input type="hidden" name="danhSachMaNd" value="@item.MaNd" />
+                                            <input type="hidden" name="vaiTroTrongCt" value="@item.VaiTroTrongCt" />
+                                            <input type="hidden" name="guiEmailThongBao" value="true" />
+                                            <button type="submit" class="btn btn-outline-success btn-sm">Cấp lại</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Phần 3: Trạng thái gửi email phân công gần đây -->
+            <div class="qlct-card overflow-hidden">
+                <div class="p-3 border-bottom bg-white">
+                    <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-envelope-paper-fill me-2"></i>Trạng thái gửi Email phân công dự án</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr class="small text-muted">
+                                <th class="ps-3">Thời gian</th>
+                                <th>Email nhận</th>
+                                <th>Trạng thái</th>
+                                <th>Ghi chú / Lỗi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.EmailPhanCongGanDay.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3 small">Chưa có email phân công nào cho dự án này.</td></tr>
+                            }
+                            @foreach (var mail in Model.EmailPhanCongGanDay)
+                            {
+                                string pill = mail.TrangThaiGui == "Thành công" ? "status-pill-success" : "status-pill-danger";
+                                <tr>
+                                    <td class="ps-3 small text-muted text-nowrap">@mail.ThoiGianGui.ToString("dd/MM HH:mm")</td>
+                                    <td class="small fw-semibold">@mail.EmailNhan</td>
+                                    <td><span class="status-pill @pill">@mail.TrangThaiGui</span></td>
+                                    <td class="small text-muted">@(mail.LoiChiTiet ?? mail.NoiDungTomTat)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal Thu hồi quyền trên dự án -->
+<div class="modal fade" id="modalThuHoiPc" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-shield-x me-2"></i>Thu hồi quyền trên dự án</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="ThuHoiQuyen" method="post">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="maCt" id="pcMaCt" />
+                    <input type="hidden" name="maNd" id="pcMaNd" />
+                    <p class="small text-muted mb-2">Sau khi thu hồi, nhân sự sẽ <strong>không còn nhìn thấy</strong> dự án này trong không gian làm việc của mình.</p>
+                    <div class="fw-bold mb-3" id="pcHoTen">—</div>
+                    <div>
+                        <label class="form-label fw-semibold small">Lý do thu hồi</label>
+                        <textarea name="lyDo" class="form-control" rows="2" placeholder="VD: Điều chuyển sang công trình khác..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger px-4">Xác nhận thu hồi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const modalPc = document.getElementById('modalThuHoiPc');
+        if (modalPc) {
+            modalPc.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('pcMaCt').value = btn.getAttribute('data-mact');
+                document.getElementById('pcMaNd').value = btn.getAttribute('data-mand');
+                document.getElementById('pcHoTen').textContent = btn.getAttribute('data-hoten');
+            });
+        }
+    </script>
+}

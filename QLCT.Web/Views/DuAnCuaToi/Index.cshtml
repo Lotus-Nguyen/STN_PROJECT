@@ -1,0 +1,124 @@
+@model List<QLCT.DTO.DuAnCuaToiDTO>
+@using QLCT.DTO
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = "Dự án của tôi";
+    var user = ViewBag.CurrentUser as NguoiDungResponseDTO;
+    bool laQuanLy = SessionHelper.IsAdminOrManager(user);
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-easel2-fill"></i> Không gian làm việc cá nhân</span>
+        <h3 class="fw-bold mb-1">Dự án tôi đang tham gia</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Xin chào <strong class="text-white">@user?.HoTen</strong> @(string.IsNullOrEmpty(user?.ChucDanh) ? "" : $"· {user.ChucDanh}") —
+            Bạn hiện đang có <strong class="text-white">@Model.Count dự án</strong> ở trạng thái <em>Đang tham gia</em>.
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <span class="status-pill status-pill-success px-3 py-2">
+            <i class="bi bi-shield-check"></i> Hiển thị đúng theo quyền được phân công
+        </span>
+    </div>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="qlct-empty-state my-4">
+        <div class="mb-3">
+            <span class="qlct-stat-icon icon-accent mx-auto" style="width: 64px; height: 64px; font-size: 1.9rem;">
+                <i class="bi bi-folder-x"></i>
+            </span>
+        </div>
+        @if (laQuanLy)
+        {
+            <h4 class="fw-bold text-dark mb-2">Bạn chưa trực tiếp tham gia dự án nào</h4>
+            <p class="text-muted mx-auto mb-4" style="max-width: 560px;">
+                Bạn đang đăng nhập với vai trò <strong>@(SessionHelper.IsAdmin(user) ? "Quản trị hệ thống (Admin)" : "Quản lý (Manager)")</strong> nên mặc định không nằm trong danh sách nhân sự hiện trường của từng công trình.
+                Bạn có thể theo dõi toàn bộ công trình ở mục <strong>Dự án</strong> hoặc tự phân công mình tham gia dự án tại mục <strong>Phân công</strong>.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a asp-controller="PhanCong" asp-action="Index" class="btn btn-navy px-4 py-2">
+                    <i class="bi bi-person-check-fill me-1" style="color: var(--qlct-signal);"></i>Đi tới Phân công dự án
+                </a>
+                <a asp-controller="CongTrinh" asp-action="Index" class="btn btn-outline-primary px-4 py-2">
+                    <i class="bi bi-kanban-fill me-1"></i>Xem tất cả Dự án
+                </a>
+            </div>
+        }
+        else
+        {
+            <h4 class="fw-bold text-dark mb-2">Bạn chưa có dự án nào đang tham gia</h4>
+            <p class="text-muted mx-auto mb-4" style="max-width: 520px;">
+                Hiện tại tài khoản của bạn chưa được phân công vào công trình nào hoặc quyền tham gia ở các dự án trước đã được thu hồi.
+                Khi Manager phân công dự án mới, hệ thống sẽ tự động gửi thông báo qua Email và hiển thị ngay tại đây.
+            </p>
+            <div class="small text-muted">
+                <i class="bi bi-info-square-fill me-1" style="color: var(--qlct-accent);"></i>Liên hệ <strong>Trưởng phòng Nhân sự / Manager</strong> nếu bạn cần cấp quyền truy cập dự án.
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var da in Model)
+        {
+            string statusPill = da.TrangThai == "Hoàn thành"
+                ? "status-pill-success"
+                : (da.TrangThai == "Tạm dừng" ? "status-pill-warning" : "status-pill-info");
+            int progress = (int)Math.Clamp(Math.Round(da.TienDoHienTai), 0, 100);
+
+            <div class="col-md-6 col-xl-4">
+                <div class="poster-project-card">
+                    <div class="poster-project-banner">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge font-mono-tech px-2 py-1" style="background: var(--qlct-accent); color: #FFFFFF;">@da.MaCt</span>
+                            <span class="status-pill @statusPill">@da.TrangThai</span>
+                        </div>
+                        <h5 class="fw-bold mb-2 lh-base text-white">@da.TenCongTrinh</h5>
+                        <div class="poster-role-strip">
+                            <i class="bi bi-person-badge-fill"></i>
+                            <span>Vai trò: <strong class="text-white">@da.VaiTroTrongCt</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="p-4 flex-grow-1 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+                                <span><i class="bi bi-calendar-range me-1" style="color: var(--qlct-accent);"></i>@(da.ThoiGianThucHien ?? $"{da.NgayKhoiCong:dd/MM/yyyy} – {da.NgayHoanThanhDuKien:dd/MM/yyyy}")</span>
+                                <span><i class="bi bi-people-fill me-1" style="color: var(--qlct-cobalt);"></i>@da.DanhSachThanhVien.Count thành viên</span>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(da.DiaDiem))
+                            {
+                                <div class="small text-muted mb-2"><i class="bi bi-geo-alt-fill text-danger me-1"></i>@da.DiaDiem</div>
+                            }
+
+                            <p class="small text-secondary mb-3" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                                @(string.IsNullOrWhiteSpace(da.TomLuoc) ? (string.IsNullOrWhiteSpace(da.MucTieu) ? "Mở không gian dự án để xem đầy đủ mục tiêu, đội ngũ và khu vực tác vụ." : da.MucTieu) : da.TomLuoc)
+                            </p>
+
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="text-muted fw-semibold">Tiến độ thi công</span>
+                                    <span class="fw-bold text-dark font-mono-tech">@progress%</span>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar" style="width: @progress%; background-color: @(progress >= 100 ? "var(--qlct-emerald)" : "var(--qlct-accent)");"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-top d-grid">
+                            <a asp-action="Poster" asp-route-id="@da.MaCt" class="btn btn-navy py-2">
+                                <i class="bi bi-easel2-fill me-1" style="color: var(--qlct-signal);"></i>Mở hồ sơ dự án (Poster)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

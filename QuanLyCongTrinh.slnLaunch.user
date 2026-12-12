@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "New Profile",
+    "Projects": [
+      {
+        "Path": "QLCT.API\\QLCT.API.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "QLCT.Web\\QLCT.Web.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

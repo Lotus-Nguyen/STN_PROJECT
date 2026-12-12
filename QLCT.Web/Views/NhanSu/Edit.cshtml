@@ -1,0 +1,104 @@
+@model QLCT.DTO.HoSoNhanSuDTO
+@using QLCT.DTO
+@{
+    ViewData["Title"] = $"Hồ sơ nhân sự - {Model.HoTen}";
+    var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
+}
+
+<div class="qlct-page-header d-flex justify-content-between align-items-center">
+    <div>
+        <span class="qlct-header-tag font-mono-tech"><i class="bi bi-person-lines-fill"></i> @Model.MaNhanVien</span>
+        <h3 class="fw-bold mb-1">Chi tiết &amp; Chỉnh sửa Hồ sơ: @Model.HoTen</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Tài khoản: <strong class="text-white">@Model.TenDangNhap</strong> · Vai trò: <strong class="text-white">@Model.TenVaiTro</strong> · Trạng thái TK: <strong class="text-white">@Model.TrangThaiTaiKhoan</strong></p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Danh sách nhân sự</a>
+</div>
+
+<form asp-action="Edit" asp-route-id="@Model.MaHs" method="post">
+    <div class="qlct-card p-4">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Họ và tên <span class="text-danger">*</span></label>
+                <input name="HoTen" value="@Model.HoTen" class="form-control" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Ngày sinh</label>
+                <input name="NgaySinh" value="@(Model.NgaySinh?.ToString("yyyy-MM-dd"))" type="date" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Giới tính</label>
+                <select name="GioiTinh" class="form-select">
+                    <option value="">-- Chọn --</option>
+                    <option value="Nam" selected="@(Model.GioiTinh == "Nam")">Nam</option>
+                    <option value="Nữ" selected="@(Model.GioiTinh == "Nữ")">Nữ</option>
+                    <option value="Khác" selected="@(Model.GioiTinh == "Khác")">Khác</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Số CCCD</label>
+                <input name="SoCccd" value="@Model.SoCccd" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Số điện thoại</label>
+                <input name="SoDienThoai" value="@Model.SoDienThoai" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Email cá nhân</label>
+                <input name="EmailCaNhan" value="@Model.EmailCaNhan" type="email" class="form-control" />
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold small">Địa chỉ</label>
+                <input name="DiaChi" value="@Model.DiaChi" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Phòng ban</label>
+                <select name="MaPhongBan" class="form-select">
+                    <option value="">-- Chưa phân phòng --</option>
+                    @foreach (var pb in dsPhongBan)
+                    {
+                        <option value="@pb.MaPhongBan" selected="@(Model.MaPhongBan == pb.MaPhongBan)">@pb.TenPhongBan (@pb.MaCode)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Cấp bậc</label>
+                <select name="CapBac" class="form-select">
+                    @foreach (var cb in new[] { "Nhân viên", "Phó phòng", "Trưởng phòng", "Ban Giám đốc" })
+                    {
+                        <option value="@cb" selected="@(Model.CapBac == cb)">@cb</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Chức danh</label>
+                <input name="ChucDanh" value="@Model.ChucDanh" class="form-control" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Trình độ chuyên môn</label>
+                <input name="TrinhDoChuyenMon" value="@Model.TrinhDoChuyenMon" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Ngày vào làm</label>
+                <input name="NgayVaoLam" value="@(Model.NgayVaoLam?.ToString("yyyy-MM-dd"))" type="date" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Trạng thái làm việc</label>
+                <select name="TrangThai" class="form-select">
+                    @foreach (var tt in new[] { "Đang làm việc", "Tạm nghỉ", "Đã nghỉ việc" })
+                    {
+                        <option value="@tt" selected="@(Model.TrangThai == tt)">@tt</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold small">Ghi chú</label>
+                <textarea name="GhiChu" class="form-control" rows="2">@Model.GhiChu</textarea>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4 pt-3 border-top">
+            <button type="submit" class="btn btn-navy px-4"><i class="bi bi-save me-1"></i>Lưu cập nhật</button>
+            <a asp-action="Index" class="btn btn-outline-secondary px-4">Quay lại</a>
+        </div>
+    </div>
+</form>

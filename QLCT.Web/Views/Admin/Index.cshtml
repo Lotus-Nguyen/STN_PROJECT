@@ -1,0 +1,169 @@
+@model QLCT.Web.Models.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard Quản trị Hệ thống";
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-shield-lock-fill"></i> Không gian Admin Hệ thống</span>
+        <h3 class="fw-bold mb-1">Tổng quan Quản trị &amp; Phân quyền</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Quản lý tài khoản, cấp/thu hồi quyền Manager và giám sát truy vết toàn hệ thống.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="QuanLyTaiKhoan" class="btn btn-amber px-4">
+            <i class="bi bi-person-plus-fill me-1"></i>Quản lý Tài khoản &amp; Manager
+        </a>
+        <a asp-action="NhatKyHeThong" class="btn btn-outline-light px-3">
+            <i class="bi bi-activity me-1"></i>Nhật ký hệ thống
+        </a>
+    </div>
+</div>
+
+<!-- 4 KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="qlct-stat-card d-flex align-items-center justify-content-between">
+            <div>
+                <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">Tổng số tài khoản</div>
+                <div class="fs-2 fw-bold text-dark mt-1 font-mono-tech">@Model.TongTaiKhoan</div>
+                <div class="small fw-semibold text-danger">@Model.SoTaiKhoanBiKhoaHoacThuHoi đang khóa/thu hồi</div>
+            </div>
+            <span class="qlct-stat-icon icon-ink">
+                <i class="bi bi-people-fill"></i>
+            </span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="qlct-stat-card accent-orange d-flex align-items-center justify-content-between">
+            <div>
+                <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">Manager hoạt động</div>
+                <div class="fs-2 fw-bold mt-1 font-mono-tech" style="color: var(--qlct-accent);">@Model.SoManagerHoatDong</div>
+                <div class="small text-muted">Trưởng phòng NS / Điều hành</div>
+            </div>
+            <span class="qlct-stat-icon icon-accent">
+                <i class="bi bi-award-fill"></i>
+            </span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="qlct-stat-card accent-cobalt d-flex align-items-center justify-content-between">
+            <div>
+                <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">Nhật ký hệ thống</div>
+                <div class="fs-2 fw-bold mt-1 font-mono-tech" style="color: var(--qlct-cobalt);">@Model.TongNhatKyHeThong</div>
+                <div class="small text-muted">Truy vết thao tác gần nhất</div>
+            </div>
+            <span class="qlct-stat-icon icon-cobalt">
+                <i class="bi bi-clipboard2-data-fill"></i>
+            </span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="qlct-stat-card accent-green d-flex align-items-center justify-content-between">
+            <div>
+                <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">Email tự động</div>
+                <div class="fs-2 fw-bold mt-1 font-mono-tech" style="color: var(--qlct-emerald);">@Model.TongEmailDaGui</div>
+                <div class="small text-muted">@Model.SoEmailThanhCong gửi thành công</div>
+            </div>
+            <span class="qlct-stat-icon icon-green">
+                <i class="bi bi-envelope-paper-fill"></i>
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Shortcuts -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <a asp-action="QuanLyTaiKhoan" class="poster-action-card">
+            <div>
+                <span class="qlct-stat-icon icon-accent mb-3"><i class="bi bi-shield-check"></i></span>
+                <h5 class="fw-bold mb-1">Tài khoản &amp; Quyền Manager</h5>
+                <p class="text-muted small mb-0">Tạo tài khoản Manager, cấp/thu hồi quyền Manager và khóa hoặc mở khóa tài khoản.</p>
+            </div>
+            <div class="mt-3 fw-bold small" style="color: var(--qlct-accent);">Mở màn hình quản trị <i class="bi bi-arrow-right ms-1"></i></div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a asp-action="NhatKyHeThong" class="poster-action-card">
+            <div>
+                <span class="qlct-stat-icon icon-cobalt mb-3"><i class="bi bi-clock-history"></i></span>
+                <h5 class="fw-bold mb-1">Nhật ký Truy vết Hệ thống</h5>
+                <p class="text-muted small mb-0">Theo dõi toàn bộ lịch sử đăng nhập, cấp/thu hồi quyền, khởi tạo dự án và phân công.</p>
+            </div>
+            <div class="mt-3 fw-bold small" style="color: var(--qlct-cobalt);">Xem nhật ký <i class="bi bi-arrow-right ms-1"></i></div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a asp-action="LichSuEmail" class="poster-action-card">
+            <div>
+                <span class="qlct-stat-icon icon-green mb-3"><i class="bi bi-send-check"></i></span>
+                <h5 class="fw-bold mb-1">Lịch sử Gửi Email SMTP</h5>
+                <p class="text-muted small mb-0">Kiểm tra trạng thái gửi email cấp tài khoản và thông báo phân công dự án.</p>
+            </div>
+            <div class="mt-3 fw-bold small" style="color: var(--qlct-emerald);">Xem lịch sử email <i class="bi bi-arrow-right ms-1"></i></div>
+        </a>
+    </div>
+</div>
+
+<!-- Recent Logs & Emails -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="qlct-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <h5 class="fw-bold mb-0"><i class="bi bi-activity me-2" style="color: var(--qlct-accent);"></i>Hoạt động hệ thống gần đây</h5>
+                <a asp-action="NhatKyHeThong" class="btn btn-outline-secondary btn-sm">Xem tất cả</a>
+            </div>
+            @if (Model.NhatKyGanDay.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">Chưa có bản ghi nhật ký hệ thống nào.</div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var log in Model.NhatKyGanDay)
+                    {
+                        <div class="list-group-item px-0 py-2">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <span class="status-pill status-pill-dark font-mono-tech me-1">@log.HanhDong</span>
+                                    <span class="fw-semibold small">@log.TenNguoiThucHien</span>
+                                    <div class="small text-muted mt-1">@log.MoTa</div>
+                                </div>
+                                <small class="text-muted text-nowrap font-mono-tech">@log.ThoiGian.ToString("dd/MM HH:mm")</small>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="qlct-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <h5 class="fw-bold mb-0"><i class="bi bi-envelope-at me-2" style="color: var(--qlct-cobalt);"></i>Email tự động gần đây</h5>
+                <a asp-action="LichSuEmail" class="btn btn-outline-secondary btn-sm">Xem tất cả</a>
+            </div>
+            @if (Model.EmailGanDay.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">Chưa có email nào được gửi.</div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var mail in Model.EmailGanDay)
+                    {
+                        string pill = mail.TrangThaiGui == "Thành công" ? "status-pill-success" : "status-pill-danger";
+                        <div class="list-group-item px-0 py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold small text-truncate" style="max-width: 210px;">@mail.EmailNhan</span>
+                                <span class="status-pill @pill">@mail.TrangThaiGui</span>
+                            </div>
+                            <div class="small text-muted mt-1 font-mono-tech">@mail.LoaiEmail · @mail.ThoiGianGui.ToString("dd/MM/yyyy HH:mm")</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,160 @@
+@model List<QLCT.DTO.PhongBanDTO>
+@{
+    ViewData["Title"] = "Quản lý Phòng ban";
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-diagram-3-fill"></i> Cơ cấu tổ chức</span>
+        <h3 class="fw-bold mb-1">Danh mục Phòng ban Công ty</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Tổ chức theo phòng ban (Ban Giám đốc, Nhân sự, Thi công, Vật tư...) và theo dõi nhân sự trực thuộc.</p>
+    </div>
+    <button type="button" class="btn btn-amber px-4" data-bs-toggle="modal" data-bs-target="#modalThemPhongBan">
+        <i class="bi bi-plus-circle-fill me-1"></i>Thêm phòng ban
+    </button>
+</div>
+
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0">
+            <thead>
+                <tr>
+                    <th>Mã Code</th>
+                    <th>Tên phòng ban</th>
+                    <th>Trưởng phòng / Lãnh đạo</th>
+                    <th class="text-center">Quân số</th>
+                    <th>Mô tả</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Chưa có phòng ban nào.</td></tr>
+                }
+                @foreach (var pb in Model)
+                {
+                    string pill = pb.TrangThai == "Hoạt động" ? "status-pill-success" : "status-pill-dark";
+                    <tr>
+                        <td><span class="badge bg-dark px-2 py-1">@pb.MaCode</span></td>
+                        <td class="fw-bold">@pb.TenPhongBan</td>
+                        <td class="small">@(pb.TenTruongPhong ?? "Chưa bổ nhiệm")</td>
+                        <td class="text-center"><span class="status-pill status-pill-info">@pb.SoLuongNhanSu người</span></td>
+                        <td class="small text-muted">@(pb.MoTa ?? "—")</td>
+                        <td><span class="status-pill @pill">@pb.TrangThai</span></td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-outline-primary btn-sm"
+                                    data-bs-toggle="modal" data-bs-target="#modalSuaPhongBan"
+                                    data-id="@pb.MaPhongBan" data-code="@pb.MaCode"
+                                    data-name="@pb.TenPhongBan" data-desc="@pb.MoTa" data-status="@pb.TrangThai">
+                                <i class="bi bi-pencil-square me-1"></i>Sửa
+                            </button>
+                            <form asp-action="Delete" asp-route-id="@pb.MaPhongBan" method="post" class="d-inline"
+                                  onsubmit="return confirm('Xác nhận xóa phòng ban @pb.TenPhongBan (@pb.MaCode)?');">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Thêm phòng ban -->
+<div class="modal fade" id="modalThemPhongBan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header text-white" style="background: var(--qlct-ink);">
+                <h5 class="modal-title fw-bold"><i class="bi bi-building-add me-2" style="color: var(--qlct-signal);"></i>Thêm phòng ban mới</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Create" method="post">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Mã phòng ban (Code) <span class="text-danger">*</span></label>
+                        <input name="MaCode" class="form-control" placeholder="VD: PKTH, PCHE..." maxlength="20" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Tên phòng ban <span class="text-danger">*</span></label>
+                        <input name="TenPhongBan" class="form-control" placeholder="VD: Phòng Kỹ thuật" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Mô tả chức năng</label>
+                        <textarea name="MoTa" class="form-control" rows="2" placeholder="Mô tả ngắn chức năng nhiệm vụ..."></textarea>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold small">Trạng thái</label>
+                        <select name="TrangThai" class="form-select">
+                            <option value="Hoạt động">Hoạt động</option>
+                            <option value="Ngưng hoạt động">Ngưng hoạt động</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-amber px-4">Lưu phòng ban</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Sửa phòng ban -->
+<div class="modal fade" id="modalSuaPhongBan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header text-white" style="background: var(--qlct-ink);">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2" style="color: var(--qlct-signal);"></i>Chỉnh sửa phòng ban</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Edit" method="post">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="id" id="editPbId" />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Mã phòng ban <span class="text-danger">*</span></label>
+                        <input name="MaCode" id="editPbCode" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Tên phòng ban <span class="text-danger">*</span></label>
+                        <input name="TenPhongBan" id="editPbName" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Mô tả</label>
+                        <textarea name="MoTa" id="editPbDesc" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold small">Trạng thái</label>
+                        <select name="TrangThai" id="editPbStatus" class="form-select">
+                            <option value="Hoạt động">Hoạt động</option>
+                            <option value="Ngưng hoạt động">Ngưng hoạt động</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-navy px-4">Cập nhật</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const modalSua = document.getElementById('modalSuaPhongBan');
+        if (modalSua) {
+            modalSua.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('editPbId').value = btn.getAttribute('data-id');
+                document.getElementById('editPbCode').value = btn.getAttribute('data-code');
+                document.getElementById('editPbName').value = btn.getAttribute('data-name');
+                document.getElementById('editPbDesc').value = btn.getAttribute('data-desc') || '';
+                document.getElementById('editPbStatus').value = btn.getAttribute('data-status');
+            });
+        }
+    </script>
+}
