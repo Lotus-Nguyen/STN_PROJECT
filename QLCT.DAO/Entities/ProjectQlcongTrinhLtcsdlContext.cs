@@ -93,6 +93,7 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
                 .HasDefaultValueSql("CURRENT_DATE")
                 .HasColumnName("ngay_khoi_tao");
             entity.Property(e => e.NguoiTaoId).HasColumnName("nguoi_tao_id");
+            entity.Property(e => e.NguoiQuanLyId).HasColumnName("nguoi_quan_ly_id");
             entity.Property(e => e.TenCongTrinh)
                 .HasMaxLength(200)
                 .HasColumnName("ten_cong_trinh");
@@ -108,6 +109,11 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
             entity.HasOne(d => d.NguoiTao).WithMany(p => p.CongTrinhs)
                 .HasForeignKey(d => d.NguoiTaoId)
                 .HasConstraintName("cong_trinh_nguoi_tao_id_fkey");
+
+            entity.HasOne(d => d.NguoiQuanLy).WithMany(p => p.CongTrinhQuanLys)
+                .HasForeignKey(d => d.NguoiQuanLyId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("cong_trinh_nguoi_quan_ly_id_fkey");
         });
 
         modelBuilder.Entity<HoSoNhanSu>(entity =>
@@ -175,6 +181,7 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
 
             entity.HasOne(d => d.MaNdNavigation).WithOne(p => p.HoSoNhanSu)
                 .HasForeignKey<HoSoNhanSu>(d => d.MaNd)
+                .IsRequired(false)
                 .HasConstraintName("ho_so_nhan_su_ma_nd_fkey");
 
             entity.HasOne(d => d.MaPhongBanNavigation).WithMany(p => p.HoSoNhanSus)
@@ -211,10 +218,32 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
                 .HasMaxLength(30)
                 .HasDefaultValueSql("'Thành công'::character varying")
                 .HasColumnName("trang_thai_gui");
+            entity.Property(e => e.MaPhanCong).HasColumnName("ma_phan_cong");
+            entity.Property(e => e.MaCt)
+                .HasMaxLength(20)
+                .HasColumnName("ma_ct");
+            entity.Property(e => e.NoiDungHtml).HasColumnName("noi_dung_html");
+            entity.Property(e => e.SoLanGui)
+                .HasDefaultValue(1)
+                .HasColumnName("so_lan_gui");
+            entity.Property(e => e.LanThuLaiCuoi)
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("lan_thu_lai_cuoi");
+            entity.Property(e => e.NguoiThuLaiId).HasColumnName("nguoi_thu_lai_id");
 
             entity.HasOne(d => d.NguoiNhan).WithMany(p => p.LichSuEmails)
                 .HasForeignKey(d => d.NguoiNhanId)
                 .HasConstraintName("lich_su_email_nguoi_nhan_id_fkey");
+
+            entity.HasOne(d => d.MaPhanCongNavigation).WithMany(p => p.LichSuEmails)
+                .HasForeignKey(d => d.MaPhanCong)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("lich_su_email_ma_phan_cong_fkey");
+
+            entity.HasOne(d => d.NguoiThuLai).WithMany(p => p.LichSuEmailNguoiThuLais)
+                .HasForeignKey(d => d.NguoiThuLaiId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("lich_su_email_nguoi_thu_lai_id_fkey");
         });
 
         modelBuilder.Entity<NguoiDung>(entity =>
@@ -253,6 +282,9 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
                 .HasMaxLength(30)
                 .HasDefaultValueSql("'Hoạt động'::character varying")
                 .HasColumnName("trang_thai");
+            entity.Property(e => e.PhienBanPhien)
+                .HasDefaultValue(1)
+                .HasColumnName("phien_ban_phien");
 
             entity.HasOne(d => d.MaVaiTroNavigation).WithMany(p => p.NguoiDungs)
                 .HasForeignKey(d => d.MaVaiTro)
@@ -332,12 +364,17 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
 
         modelBuilder.Entity<PhanCongCongTrinh>(entity =>
         {
-            entity.HasKey(e => new { e.MaCt, e.MaNd }).HasName("phan_cong_cong_trinh_pkey");
+            entity.HasKey(e => e.MaPhanCong).HasName("phan_cong_cong_trinh_pkey");
 
             entity.ToTable("phan_cong_cong_trinh");
 
             entity.HasIndex(e => new { e.MaNd, e.TrangThai }, "idx_phan_cong_nd_trang_thai");
 
+            entity.HasIndex(e => new { e.MaCt, e.MaNd }, "uq_phan_cong_dang_tham_gia")
+                .IsUnique()
+                .HasFilter("(trang_thai = 'Đang tham gia'::text)");
+
+            entity.Property(e => e.MaPhanCong).HasColumnName("ma_phan_cong");
             entity.Property(e => e.MaCt)
                 .HasMaxLength(20)
                 .HasColumnName("ma_ct");
@@ -346,10 +383,15 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
             entity.Property(e => e.NgayThamGia)
                 .HasDefaultValueSql("CURRENT_DATE")
                 .HasColumnName("ngay_tham_gia");
+            entity.Property(e => e.NgayCap)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("ngay_cap");
             entity.Property(e => e.NgayThuHoi)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("ngay_thu_hoi");
             entity.Property(e => e.NguoiPhanCongId).HasColumnName("nguoi_phan_cong_id");
+            entity.Property(e => e.NguoiThuHoiId).HasColumnName("nguoi_thu_hoi_id");
             entity.Property(e => e.TrangThai)
                 .HasMaxLength(30)
                 .HasDefaultValueSql("'Đang tham gia'::character varying")
@@ -370,6 +412,11 @@ public partial class ProjectQlcongTrinhLtcsdlContext : DbContext
             entity.HasOne(d => d.NguoiPhanCong).WithMany(p => p.PhanCongCongTrinhNguoiPhanCongs)
                 .HasForeignKey(d => d.NguoiPhanCongId)
                 .HasConstraintName("phan_cong_cong_trinh_nguoi_phan_cong_id_fkey");
+
+            entity.HasOne(d => d.NguoiThuHoi).WithMany(p => p.PhanCongCongTrinhNguoiThuHois)
+                .HasForeignKey(d => d.NguoiThuHoiId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("phan_cong_cong_trinh_nguoi_thu_hoi_id_fkey");
         });
 
         modelBuilder.Entity<PhieuYeuCauVatTu>(entity =>

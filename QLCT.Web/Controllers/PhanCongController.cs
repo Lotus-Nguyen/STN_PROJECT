@@ -32,8 +32,8 @@ namespace QLCT.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(string? maCt = null)
         {
-            var (_, redirect) = KiemTraQuyenManager();
-            if (redirect != null) return redirect;
+            var (user, redirect) = KiemTraQuyenManager();
+            if (redirect != null || user == null) return redirect!;
 
             var ctTask = _api.GetAsync<List<CongTrinhDTO>>("api/CongTrinh");
             var nsTask = _api.GetAsync<List<HoSoNhanSuDTO>>("api/NhanSu");
@@ -42,6 +42,22 @@ namespace QLCT.Web.Controllers
             await Task.WhenAll(ctTask, nsTask, emailTask);
 
             var dsCt = ctTask.Result.DuLieu ?? new List<CongTrinhDTO>();
+
+            // FR-05 / AC-05: Manager chỉ thấy và thao tác phân công trên các dự án thuộc phạm vi được Admin giao phụ trách
+            if (!SessionHelper.IsAdmin(user))
+            {
+                bool yeuCauNgoaiPhamVi = !string.IsNullOrWhiteSpace(maCt)
+                    && !dsCt.Any(x => string.Equals(x.MaCt, maCt.Trim(), StringComparison.OrdinalIgnoreCase) && x.NguoiQuanLyId == user.MaNd);
+
+                dsCt = dsCt.Where(ct => ct.NguoiQuanLyId == user.MaNd).ToList();
+
+                if (yeuCauNgoaiPhamVi)
+                {
+                    TempData["Error"] = $"Dự án '{maCt!.Trim()}' nằm ngoài phạm vi quản lý được giao cho bạn (AC-05).";
+                    maCt = dsCt.Count > 0 ? dsCt[0].MaCt : null;
+                }
+            }
+
             if (string.IsNullOrWhiteSpace(maCt) && dsCt.Count > 0)
                 maCt = dsCt[0].MaCt;
 
@@ -70,7 +86,8 @@ namespace QLCT.Web.Controllers
                 CongTrinhDangChon = ctDangChon,
                 DanhSachCongTrinh = dsCt,
                 DanhSachNhanSuHoatDong = (nsTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>())
-                    .Where(ns => ns.TrangThaiTaiKhoan == "Hoạt động"
+                    .Where(ns => ns.DaCoTaiKhoan
+                        && ns.TrangThaiTaiKhoan == "Hoạt động"
                         && ns.MaVaiTro != 1
                         && ns.MaVaiTro != 4
                         && !string.Equals(ns.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase)
@@ -162,6 +179,31 @@ namespace QLCT.Web.Controllers
 
             var res = await _api.PutAsync("api/PhanCong/thu-hoi", dto);
             TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
+            return RedirectToAction(nameof(Index), new { maCt });
+        }
+
+        // B2 (AC-08): Gửi lại email thông báo phân công lỗi trên đúng bản ghi phân công (không tạo phân công trùng)
+        [HttpPost]
+        public async Task<IActionResult> GuiLaiEmailPhanCong(int maEmail, string? maCt, bool dungHopThuGiaLap = false)
+        {
+            var (user, redirect) = KiemTraQuyenManager();
+            if (redirect != null || user == null) return redirect!;
+
+            var res = await _api.PostDataAsync<LichSuEmailDTO>(
+                $"api/NguoiDung/admin/lich-su-email/{maEmail}/gui-lai",
+                new GuiLaiEmailRequestDTO
+                {
+                    NguoiThucHienId = user.MaNd,
+                    DungHopThuGiaLap = dungHopThuGiaLap
+                });
+
+            if (!res.ThanhCong)
+                TempData["Error"] = res.ThongBao;
+            else if (res.DuLieu?.TrangThaiGui == "Thành công")
+                TempData["Success"] = res.ThongBao;
+            else
+                TempData["Info"] = res.ThongBao;
+
             return RedirectToAction(nameof(Index), new { maCt });
         }
     }

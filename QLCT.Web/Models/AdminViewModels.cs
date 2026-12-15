@@ -7,6 +7,7 @@ namespace QLCT.Web.Models
         public int TongTaiKhoan { get; set; }
         public int SoManagerHoatDong { get; set; }
         public int SoTaiKhoanBiKhoaHoacThuHoi { get; set; }
+        public int SoHoSoChoCapTaiKhoan { get; set; }
         public int TongNhatKyHeThong { get; set; }
         public int TongEmailDaGui { get; set; }
         public int SoEmailThanhCong { get; set; }
@@ -17,6 +18,7 @@ namespace QLCT.Web.Models
     public class AdminQuanLyTaiKhoanViewModel
     {
         public List<NguoiDungResponseDTO> DanhSachTaiKhoan { get; set; } = new();
+        public List<HoSoNhanSuDTO> DanhSachHoSoChuaCoTaiKhoan { get; set; } = new();
         public List<PhongBanDTO> DanhSachPhongBan { get; set; } = new();
         public TaoTaiKhoanManagerDTO FormTaoManager { get; set; } = new();
     }

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Mail;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using QLCT.DAO.Entities;
+using QLCT.DTO;
 
 namespace QLCT.API.Services
 {
@@ -29,7 +31,13 @@ namespace QLCT.API.Services
             string? mucTieu = null,
             string? tomLuoc = null,
             DateOnly? ngayKhoiCong = null,
-            DateOnly? ngayHoanThanhDuKien = null);
+            DateOnly? ngayHoanThanhDuKien = null,
+            int? maPhanCong = null);
+
+        Task<(bool ThanhCong, string ThongBao, LichSuEmailDTO? DuLieu)> GuiLaiEmailAsync(
+            int maEmail,
+            int? nguoiThucHienId = null,
+            bool dungHopThuGiaLap = false);
     }
 
     public class EmailService : IEmailService
@@ -91,7 +99,8 @@ namespace QLCT.API.Services
             string? mucTieu = null,
             string? tomLuoc = null,
             DateOnly? ngayKhoiCong = null,
-            DateOnly? ngayHoanThanhDuKien = null)
+            DateOnly? ngayHoanThanhDuKien = null,
+            int? maPhanCong = null)
         {
             string tieuDe = $"[QLCT] Thông báo phân công tham gia dự án [{maCt}] {tenCongTrinh}";
             string portalUrl = _settings.WebAppUrl.TrimEnd('/');
@@ -108,7 +117,171 @@ namespace QLCT.API.Services
                 loaiEmail: "PHAN_CONG_DU_AN",
                 tieuDe: tieuDe,
                 noiDungTomTat: tomTat,
-                htmlBody: htmlBody);
+                htmlBody: htmlBody,
+                maPhanCong: maPhanCong,
+                maCt: maCt);
+        }
+
+        // ============================================================
+        // B2 (AC-08): Gửi lại (Retry) email lỗi trên ĐÚNG bản ghi nghiệp vụ
+        // Không tạo phân công trùng, không tạo bản ghi email trùng
+        // ============================================================
+        public async Task<(bool ThanhCong, string ThongBao, LichSuEmailDTO? DuLieu)> GuiLaiEmailAsync(
+            int maEmail,
+            int? nguoiThucHienId = null,
+            bool dungHopThuGiaLap = false)
+        {
+            var log = await _context.LichSuEmails
+                .Include(e => e.NguoiNhan)
+                .Include(e => e.NguoiThuLai)
+                .FirstOrDefaultAsync(e => e.MaEmail == maEmail);
+
+            if (log == null)
+                return (false, $"Không tìm thấy bản ghi lịch sử email có mã ID = {maEmail}.", null);
+
+            if (string.IsNullOrWhiteSpace(log.EmailNhan) || log.EmailNhan == "(trống)")
+                return (false, "Bản ghi email không có địa chỉ email người nhận hợp lệ để gửi lại.", null);
+
+            string htmlBody = !string.IsNullOrWhiteSpace(log.NoiDungHtml)
+                ? log.NoiDungHtml
+                : $"<html><body style=\"font-family:Segoe UI,Arial,sans-serif;\"><h3>{WebUtility.HtmlEncode(log.TieuDe)}</h3><p>{WebUtility.HtmlEncode(log.NoiDungTomTat ?? string.Empty)}</p></body></html>";
+
+            var now = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            log.SoLanGui += 1;
+            log.LanThuLaiCuoi = now;
+            log.NguoiThuLaiId = nguoiThucHienId;
+
+            bool thanhCong = false;
+            string ketQuaMsg;
+
+            if (dungHopThuGiaLap)
+            {
+                try
+                {
+                    string mailDropDir = Path.Combine(AppContext.BaseDirectory, "MailDrop");
+                    Directory.CreateDirectory(mailDropDir);
+
+                    string senderAddr = IsPlaceholderSmtpConfig() ? "noreply@saotrungnam.vn" : _settings.SenderEmail;
+                    using var message = new MailMessage
+                    {
+                        From = new MailAddress(senderAddr, _settings.SenderName, Encoding.UTF8),
+                        Subject = log.TieuDe,
+                        SubjectEncoding = Encoding.UTF8,
+                        Body = htmlBody,
+                        BodyEncoding = Encoding.UTF8,
+                        IsBodyHtml = true
+                    };
+                    message.To.Add(new MailAddress(log.EmailNhan.Trim()));
+
+                    using var client = new SmtpClient
+                    {
+                        DeliveryMethod = SmtpDeliveryMethod.SpecifiedPickupDirectory,
+                        PickupDirectoryLocation = mailDropDir
+                    };
+                    await client.SendMailAsync(message);
+
+                    thanhCong = true;
+                    log.TrangThaiGui = "Thành công";
+                    log.LoiChiTiet = $"[Hộp thư kiểm thử AC-08] Đã gửi lại thành công trên cùng bản ghi #Email{log.MaEmail}"
+                        + (log.MaPhanCong.HasValue ? $" / #PC{log.MaPhanCong}" : "")
+                        + $" (lần gửi #{log.SoLanGui}, file .eml lưu tại MailDrop).";
+                    ketQuaMsg = $"Đã gửi lại email #{log.MaEmail} tới '{log.EmailNhan}' thành công (lần gửi #{log.SoLanGui}, giữ nguyên bản ghi nghiệp vụ — AC-08).";
+                }
+                catch (Exception ex)
+                {
+                    thanhCong = false;
+                    log.TrangThaiGui = "Thất bại";
+                    log.LoiChiTiet = $"Lỗi xuất hộp thư kiểm thử (lần #{log.SoLanGui}): {ex.Message}";
+                    ketQuaMsg = $"Gửi lại email #{log.MaEmail} thất bại: {ex.Message}";
+                }
+            }
+            else if (IsPlaceholderSmtpConfig())
+            {
+                thanhCong = false;
+                log.TrangThaiGui = "Thất bại";
+                log.LoiChiTiet = $"Chưa cấu hình tài khoản SMTP thật trong appsettings.json (đã thử gửi lại lần #{log.SoLanGui}).";
+                ketQuaMsg = $"Gửi lại email #{log.MaEmail} qua SMTP chưa thành công vì appsettings.json đang dùng cấu hình mẫu (đã tăng số lần gửi lên #{log.SoLanGui}). Bạn có thể cấu hình Gmail App Password hoặc dùng chế độ Hộp thư kiểm thử AC-08.";
+            }
+            else
+            {
+                try
+                {
+                    using var message = new MailMessage
+                    {
+                        From = new MailAddress(_settings.SenderEmail, _settings.SenderName, Encoding.UTF8),
+                        Subject = log.TieuDe,
+                        SubjectEncoding = Encoding.UTF8,
+                        Body = htmlBody,
+                        BodyEncoding = Encoding.UTF8,
+                        IsBodyHtml = true
+                    };
+                    message.To.Add(new MailAddress(log.EmailNhan.Trim()));
+
+                    using var client = new SmtpClient(_settings.SmtpHost, _settings.SmtpPort)
+                    {
+                        EnableSsl = _settings.EnableSsl,
+                        DeliveryMethod = SmtpDeliveryMethod.Network,
+                        UseDefaultCredentials = false,
+                        Credentials = new NetworkCredential(_settings.SenderEmail, _settings.SenderPassword),
+                        Timeout = 10000
+                    };
+
+                    await client.SendMailAsync(message);
+                    thanhCong = true;
+                    log.TrangThaiGui = "Thành công";
+                    log.LoiChiTiet = null;
+                    ketQuaMsg = $"Đã gửi lại email #{log.MaEmail} qua SMTP tới '{log.EmailNhan}' thành công (lần gửi #{log.SoLanGui}).";
+                }
+                catch (Exception ex)
+                {
+                    thanhCong = false;
+                    log.TrangThaiGui = "Thất bại";
+                    log.LoiChiTiet = $"[Lần #{log.SoLanGui}] {ex.Message}";
+                    ketQuaMsg = $"Gửi lại email #{log.MaEmail} thất bại: {ex.Message}";
+                }
+            }
+
+            // Ghi nhật ký hệ thống truy vết hành động gửi lại (AC-08)
+            _context.NhatKyHeThongs.Add(new NhatKyHeThong
+            {
+                NguoiThucHienId = nguoiThucHienId,
+                HanhDong = "GUI_LAI_EMAIL",
+                DoiTuong = "lich_su_email",
+                DoiTuongId = log.MaEmail.ToString(),
+                MoTa = $"Gửi lại email #{log.MaEmail} ({log.LoaiEmail}) tới '{log.EmailNhan}' — Kết quả: {log.TrangThaiGui} (lần #{log.SoLanGui}).",
+                DuLieuCu = $"SoLanGui={log.SoLanGui - 1}",
+                DuLieuMoi = $"SoLanGui={log.SoLanGui}, TrangThai={log.TrangThaiGui}" + (log.MaPhanCong.HasValue ? $", MaPhanCong={log.MaPhanCong}" : ""),
+                ThoiGian = now
+            });
+
+            await _context.SaveChangesAsync();
+
+            var refreshed = await _context.LichSuEmails
+                .Include(e => e.NguoiNhan)
+                .Include(e => e.NguoiThuLai)
+                .FirstAsync(e => e.MaEmail == maEmail);
+
+            var dto = new LichSuEmailDTO
+            {
+                MaEmail = refreshed.MaEmail,
+                NguoiNhanId = refreshed.NguoiNhanId,
+                TenNguoiNhan = refreshed.NguoiNhan?.HoTen,
+                EmailNhan = refreshed.EmailNhan,
+                LoaiEmail = refreshed.LoaiEmail,
+                TieuDe = refreshed.TieuDe,
+                NoiDungTomTat = refreshed.NoiDungTomTat,
+                TrangThaiGui = refreshed.TrangThaiGui,
+                LoiChiTiet = refreshed.LoiChiTiet,
+                ThoiGianGui = refreshed.ThoiGianGui,
+                MaPhanCong = refreshed.MaPhanCong,
+                MaCt = refreshed.MaCt,
+                SoLanGui = refreshed.SoLanGui,
+                LanThuLaiCuoi = refreshed.LanThuLaiCuoi,
+                NguoiThuLaiId = refreshed.NguoiThuLaiId,
+                TenNguoiThuLai = refreshed.NguoiThuLai?.HoTen
+            };
+
+            return (thanhCong, ketQuaMsg, dto);
         }
 
         // ============================================================
@@ -120,7 +293,9 @@ namespace QLCT.API.Services
             string loaiEmail,
             string tieuDe,
             string noiDungTomTat,
-            string htmlBody)
+            string htmlBody,
+            int? maPhanCong = null,
+            string? maCt = null)
         {
             bool thanhCong = false;
             string trangThaiGui = "Thất bại";
@@ -129,7 +304,7 @@ namespace QLCT.API.Services
             if (string.IsNullOrWhiteSpace(emailNhan))
             {
                 loiChiTiet = "Địa chỉ email người nhận đang để trống.";
-                await SaveEmailLogSafeAsync(nguoiNhanId, "(trống)", loaiEmail, tieuDe, noiDungTomTat, trangThaiGui, loiChiTiet);
+                await SaveEmailLogSafeAsync(nguoiNhanId, "(trống)", loaiEmail, tieuDe, noiDungTomTat, htmlBody, trangThaiGui, loiChiTiet, maPhanCong, maCt);
                 return (false, loiChiTiet);
             }
 
@@ -137,7 +312,7 @@ namespace QLCT.API.Services
             {
                 loiChiTiet = "Chưa cấu hình tài khoản SMTP thật trong appsettings.json (đang dùng giá trị mẫu).";
                 _logger.LogWarning("Bỏ qua gửi SMTP thật tới {Email}: {Reason}", emailNhan, loiChiTiet);
-                await SaveEmailLogSafeAsync(nguoiNhanId, emailNhan.Trim(), loaiEmail, tieuDe, noiDungTomTat, trangThaiGui, loiChiTiet);
+                await SaveEmailLogSafeAsync(nguoiNhanId, emailNhan.Trim(), loaiEmail, tieuDe, noiDungTomTat, htmlBody, trangThaiGui, loiChiTiet, maPhanCong, maCt);
                 return (false, loiChiTiet);
             }
 
@@ -175,7 +350,7 @@ namespace QLCT.API.Services
                 _logger.LogWarning(ex, "Gửi email tới {Email} thất bại (không làm gián đoạn API).", emailNhan);
             }
 
-            await SaveEmailLogSafeAsync(nguoiNhanId, emailNhan.Trim(), loaiEmail, tieuDe, noiDungTomTat, trangThaiGui, loiChiTiet);
+            await SaveEmailLogSafeAsync(nguoiNhanId, emailNhan.Trim(), loaiEmail, tieuDe, noiDungTomTat, htmlBody, trangThaiGui, loiChiTiet, maPhanCong, maCt);
 
             return thanhCong
                 ? (true, "Đã gửi email thông báo thành công.")
@@ -197,8 +372,11 @@ namespace QLCT.API.Services
             string loaiEmail,
             string tieuDe,
             string noiDungTomTat,
+            string htmlBody,
             string trangThaiGui,
-            string? loiChiTiet)
+            string? loiChiTiet,
+            int? maPhanCong = null,
+            string? maCt = null)
         {
             try
             {
@@ -209,8 +387,12 @@ namespace QLCT.API.Services
                     LoaiEmail = loaiEmail,
                     TieuDe = tieuDe.Length > 255 ? tieuDe[..255] : tieuDe,
                     NoiDungTomTat = noiDungTomTat,
+                    NoiDungHtml = htmlBody,
                     TrangThaiGui = trangThaiGui,
                     LoiChiTiet = loiChiTiet,
+                    MaPhanCong = maPhanCong,
+                    MaCt = maCt,
+                    SoLanGui = 1,
                     ThoiGianGui = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified)
                 };
 

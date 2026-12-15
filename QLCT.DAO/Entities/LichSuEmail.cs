@@ -23,5 +23,21 @@ public partial class LichSuEmail
 
     public DateTime ThoiGianGui { get; set; }
 
+    public int? MaPhanCong { get; set; }
+
+    public string? MaCt { get; set; }
+
+    public string? NoiDungHtml { get; set; }
+
+    public int SoLanGui { get; set; } = 1;
+
+    public DateTime? LanThuLaiCuoi { get; set; }
+
+    public int? NguoiThuLaiId { get; set; }
+
     public virtual NguoiDung? NguoiNhan { get; set; }
+
+    public virtual PhanCongCongTrinh? MaPhanCongNavigation { get; set; }
+
+    public virtual NguoiDung? NguoiThuLai { get; set; }
 }

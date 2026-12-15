@@ -55,7 +55,7 @@ namespace QLCT.API.Controllers
             return Ok(new { message = result.ThongBao });
         }
 
-        // POST: api/CongTrinh/khoi-tao (Manager khởi tạo dự án đủ trường mới)
+        // POST: api/CongTrinh/khoi-tao (FR-04: Chỉ Admin khởi tạo dự án đủ trường mở rộng + giao Manager phụ trách)
         [HttpPost("khoi-tao")]
         public IActionResult KhoiTaoDuAn([FromBody] KhoiTaoDuAnDTO dto)
         {

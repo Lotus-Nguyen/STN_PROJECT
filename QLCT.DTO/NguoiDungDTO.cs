@@ -28,6 +28,18 @@ namespace QLCT.DTO
         public string? CapBac { get; set; }
         public string? ChucDanh { get; set; }
         public DateTime? LanDangNhapCuoi { get; set; }
+        public int PhienBanPhien { get; set; } = 1;
+    }
+
+    // AC-07: Kiểm tra phiên đăng nhập còn hiệu lực hay đã bị thu hồi / khóa / đổi vai trò
+    public class KiemTraPhienResponseDTO
+    {
+        public bool HopLe { get; set; }
+        public string ThongBao { get; set; } = string.Empty;
+        public string? TrangThai { get; set; }
+        public int MaVaiTro { get; set; }
+        public string? TenVaiTro { get; set; }
+        public int PhienBanPhien { get; set; }
     }
 
     // Dùng khi Admin tạo tài khoản nhân viên mới

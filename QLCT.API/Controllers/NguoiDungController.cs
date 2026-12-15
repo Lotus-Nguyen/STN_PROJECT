@@ -34,6 +34,17 @@ namespace QLCT.API.Controllers
             return Ok(new { message = result.ThongBao, data = result.DuLieu });
         }
 
+        // GET: api/NguoiDung/5/kiem-tra-phien?phienBan=1 (B1 / AC-07: Kiểm tra phiên đang mở còn hiệu lực hay đã bị thu hồi)
+        [HttpGet("{id:int}/kiem-tra-phien")]
+        public IActionResult KiemTraPhien(int id, [FromQuery] int? phienBan = null)
+        {
+            var result = _bus.KiemTraPhien(id, phienBan);
+            if (!result.HopLe)
+                return Unauthorized(new { message = result.ThongBao, data = result });
+
+            return Ok(result);
+        }
+
         // GET: api/NguoiDung
         [HttpGet]
         public IActionResult LayDanhSach()
@@ -65,28 +76,41 @@ namespace QLCT.API.Controllers
         }
 
         // ============================================================
-        // LUỒNG ADMIN: QUẢN TRỊ MANAGER, TRẠNG THÁI TÀI KHOẢN & NHẬT KÝ
+        // LUỒNG ADMIN: CẤP TÀI KHOẢN TỪ HỒ SƠ (FR-02), QUẢN TRỊ MANAGER & NHẬT KÝ
         // ============================================================
 
-        // POST: api/NguoiDung/admin/tao-manager
-        [HttpPost("admin/tao-manager")]
-        public async Task<IActionResult> TaoTaiKhoanManager([FromBody] TaoTaiKhoanManagerDTO dto)
+        // POST: api/NguoiDung/admin/cap-tai-khoan (FR-02 + B4: Admin cấp tài khoản cho hồ sơ nhân sự chưa có tài khoản)
+        [HttpPost("admin/cap-tai-khoan")]
+        public async Task<IActionResult> CapTaiKhoanTuHoSo([FromBody] CapTaiKhoanTuHoSoDTO dto)
         {
-            var result = _bus.TaoTaiKhoanManager(dto);
+            var result = _bus.CapTaiKhoanTuHoSo(dto);
             if (!result.ThanhCong)
+            {
+                if (result.YeuCauDoiChieuEmail)
+                {
+                    return Conflict(new
+                    {
+                        message = result.ThongBao,
+                        yeuCauDoiChieuEmail = true,
+                        taiKhoanTrungEmail = result.TaiKhoanTrungEmail
+                    });
+                }
                 return BadRequest(new { message = result.ThongBao });
+            }
 
             bool emailThanhCong = false;
-            string thongBaoEmail = "Không gửi email theo cấu hình yêu cầu.";
+            string thongBaoEmail = result.MatKhauTam == null
+                ? "Không gửi email mật khẩu mới vì đã đối chiếu cấp quyền trên tài khoản hiện có."
+                : "Không gửi email theo cấu hình yêu cầu.";
 
-            if (dto.GuiEmailThongBao && result.DuLieu != null && !string.IsNullOrWhiteSpace(result.DuLieu.Email))
+            if (dto.GuiEmailThongBao && result.MatKhauTam != null && result.DuLieu != null && !string.IsNullOrWhiteSpace(result.DuLieu.Email))
             {
                 var mailRes = await _emailService.GuiEmailCapTaiKhoanAsync(
                     nguoiNhanId: result.DuLieu.MaNd,
                     hoTen: result.DuLieu.HoTen,
                     emailNhan: result.DuLieu.Email,
                     tenDangNhap: result.DuLieu.TenDangNhap,
-                    matKhau: result.MatKhauTam ?? string.Empty,
+                    matKhau: result.MatKhauTam,
                     tenVaiTro: result.DuLieu.TenVaiTro,
                     tenPhongBan: result.DuLieu.TenPhongBan,
                     chucDanh: result.DuLieu.ChucDanh);
@@ -99,6 +123,57 @@ namespace QLCT.API.Controllers
             {
                 message = result.ThongBao,
                 data = result.DuLieu,
+                doiChieuEmailThanhCong = result.MatKhauTam == null,
+                emailGuiThanhCong = emailThanhCong,
+                thongBaoEmail
+            });
+        }
+
+        // POST: api/NguoiDung/admin/tao-manager
+        [HttpPost("admin/tao-manager")]
+        public async Task<IActionResult> TaoTaiKhoanManager([FromBody] TaoTaiKhoanManagerDTO dto)
+        {
+            var result = _bus.TaoTaiKhoanManager(dto);
+            if (!result.ThanhCong)
+            {
+                if (result.YeuCauDoiChieuEmail)
+                {
+                    return Conflict(new
+                    {
+                        message = result.ThongBao,
+                        yeuCauDoiChieuEmail = true,
+                        taiKhoanTrungEmail = result.TaiKhoanTrungEmail
+                    });
+                }
+                return BadRequest(new { message = result.ThongBao });
+            }
+
+            bool emailThanhCong = false;
+            string thongBaoEmail = result.MatKhauTam == null
+                ? "Không gửi email mật khẩu mới vì đã đối chiếu cấp quyền Manager trên tài khoản hiện có."
+                : "Không gửi email theo cấu hình yêu cầu.";
+
+            if (dto.GuiEmailThongBao && result.MatKhauTam != null && result.DuLieu != null && !string.IsNullOrWhiteSpace(result.DuLieu.Email))
+            {
+                var mailRes = await _emailService.GuiEmailCapTaiKhoanAsync(
+                    nguoiNhanId: result.DuLieu.MaNd,
+                    hoTen: result.DuLieu.HoTen,
+                    emailNhan: result.DuLieu.Email,
+                    tenDangNhap: result.DuLieu.TenDangNhap,
+                    matKhau: result.MatKhauTam,
+                    tenVaiTro: result.DuLieu.TenVaiTro,
+                    tenPhongBan: result.DuLieu.TenPhongBan,
+                    chucDanh: result.DuLieu.ChucDanh);
+
+                emailThanhCong = mailRes.ThanhCong;
+                thongBaoEmail = mailRes.ThongBao;
+            }
+
+            return Ok(new
+            {
+                message = result.ThongBao,
+                data = result.DuLieu,
+                doiChieuEmailThanhCong = result.MatKhauTam == null,
                 emailGuiThanhCong = emailThanhCong,
                 thongBaoEmail
             });
@@ -156,6 +231,37 @@ namespace QLCT.API.Controllers
             [FromQuery] int soLuong = 100)
         {
             return Ok(_nhatKyBus.LayLichSuEmail(nguoiNhanId, loaiEmail, soLuong));
+        }
+
+        // POST: api/NguoiDung/admin/lich-su-email/12/gui-lai (B2 / AC-08: Gửi lại email lỗi trên cùng bản ghi)
+        [HttpPost("admin/lich-su-email/{maEmail:int}/gui-lai")]
+        public async Task<IActionResult> GuiLaiEmail(int maEmail, [FromBody] GuiLaiEmailRequestDTO? dto = null)
+        {
+            if (dto?.NguoiThucHienId.HasValue == true)
+            {
+                var caller = _bus.LayTheoId(dto.NguoiThucHienId.Value);
+                if (caller == null || caller.TrangThai != "Hoạt động" ||
+                    (!string.Equals(caller.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(caller.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase)))
+                {
+                    return BadRequest(new { message = "Chỉ Admin hoặc Manager đang hoạt động mới có quyền gửi lại email thông báo." });
+                }
+            }
+
+            var result = await _emailService.GuiLaiEmailAsync(
+                maEmail: maEmail,
+                nguoiThucHienId: dto?.NguoiThucHienId,
+                dungHopThuGiaLap: dto?.DungHopThuGiaLap ?? false);
+
+            if (result.DuLieu == null)
+                return NotFound(new { message = result.ThongBao });
+
+            return Ok(new
+            {
+                thanhCong = result.ThanhCong,
+                message = result.ThongBao,
+                data = result.DuLieu
+            });
         }
     }
 }

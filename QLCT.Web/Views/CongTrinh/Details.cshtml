@@ -6,13 +6,15 @@
     var ct = Model.CongTrinh;
     var tk = Model.ThongKe;
     var currentUser = SessionHelper.GetUser(Context.Session);
-    bool coQuyenPhanCong = currentUser != null && (SessionHelper.IsAdminOrManager(currentUser) || SessionHelper.IsPhongThiCong(currentUser));
+    bool coQuyenPhanCong = currentUser != null && (SessionHelper.IsAdmin(currentUser) || (SessionHelper.IsManager(currentUser) && ct.NguoiQuanLyId == currentUser.MaNd));
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h4 class="fw-bold mb-0">@ct.MaCt — @ct.TenCongTrinh</h4>
-        <small class="text-muted">Chủ đầu tư: @ct.ChuDauTu | Địa điểm: @(string.IsNullOrEmpty(ct.DiaDiem) ? "Chưa cập nhật" : ct.DiaDiem)</small>
+        <small class="text-muted">
+            Chủ đầu tư: @ct.ChuDauTu | Địa điểm: @(string.IsNullOrEmpty(ct.DiaDiem) ? "Chưa cập nhật" : ct.DiaDiem) | Manager phụ trách: <strong>@(ct.TenNguoiQuanLy ?? "Chỉ Admin quản lý")</strong>
+        </small>
     </div>
     <div class="d-flex gap-2">
         <a asp-controller="NhatKy" asp-action="Index" asp-route-maCt="@ct.MaCt" class="btn btn-success btn-sm">Nhật ký thi công</a>

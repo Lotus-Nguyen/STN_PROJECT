@@ -101,6 +101,7 @@ namespace QLCT.DAO
 
             var query = _context.LichSuEmails
                 .Include(e => e.NguoiNhan)
+                .Include(e => e.NguoiThuLai)
                 .AsQueryable();
 
             if (nguoiNhanId.HasValue)
@@ -129,7 +130,13 @@ namespace QLCT.DAO
                     NoiDungTomTat = e.NoiDungTomTat,
                     TrangThaiGui = e.TrangThaiGui,
                     LoiChiTiet = e.LoiChiTiet,
-                    ThoiGianGui = e.ThoiGianGui
+                    ThoiGianGui = e.ThoiGianGui,
+                    MaPhanCong = e.MaPhanCong,
+                    MaCt = e.MaCt,
+                    SoLanGui = e.SoLanGui,
+                    LanThuLaiCuoi = e.LanThuLaiCuoi,
+                    NguoiThuLaiId = e.NguoiThuLaiId,
+                    TenNguoiThuLai = e.NguoiThuLai != null ? e.NguoiThuLai.HoTen : null
                 })
                 .ToList();
         }

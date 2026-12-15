@@ -24,6 +24,15 @@ namespace QLCT.Web.Controllers
             return user != null && (SessionHelper.IsAdminOrManager(user) || SessionHelper.IsPhongThiCong(user));
         }
 
+        private async Task LoadDanhSachManagerAsync()
+        {
+            var res = await _api.GetAsync<List<NguoiDungResponseDTO>>("api/NguoiDung");
+            var dsManager = (res.DuLieu ?? new List<NguoiDungResponseDTO>())
+                .Where(u => u.TrangThai == "Hoạt động" && SessionHelper.IsManager(u))
+                .ToList();
+            ViewBag.DanhSachManager = dsManager;
+        }
+
         // 1. Danh sách & tìm kiếm công trình
         [HttpGet]
         public async Task<IActionResult> Index(string? tuKhoa = null)
@@ -130,17 +139,19 @@ namespace QLCT.Web.Controllers
             return View(vm);
         }
 
-        // 2b. Manager/Admin khởi tạo dự án mới đầy đủ trường Poster (POST /api/CongTrinh/khoi-tao)
+        // 2b. FR-04: Chỉ Admin khởi tạo dự án mới (POST /api/CongTrinh/khoi-tao) và chọn Manager phụ trách phạm vi
         [HttpGet]
-        public IActionResult KhoiTao()
+        public async Task<IActionResult> KhoiTao()
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (!CoQuyenQuanLyCongTrinh(user))
+            if (!SessionHelper.IsAdmin(user))
             {
-                TempData["Error"] = "Bạn không có quyền khởi tạo dự án mới.";
+                TempData["Error"] = "Chỉ Quản trị hệ thống (Admin) mới có quyền khởi tạo dự án mới (FR-04).";
                 return RedirectToAction(nameof(Index));
             }
+
+            await LoadDanhSachManagerAsync();
 
             return View(new KhoiTaoDuAnDTO
             {
@@ -157,9 +168,9 @@ namespace QLCT.Web.Controllers
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (!CoQuyenQuanLyCongTrinh(user))
+            if (!SessionHelper.IsAdmin(user))
             {
-                TempData["Error"] = "Bạn không có quyền khởi tạo dự án mới.";
+                TempData["Error"] = "Chỉ Quản trị hệ thống (Admin) mới có quyền khởi tạo dự án mới (FR-04).";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -168,6 +179,7 @@ namespace QLCT.Web.Controllers
             if (!res.ThanhCong)
             {
                 ViewBag.Error = res.ThongBao;
+                await LoadDanhSachManagerAsync();
                 return View(dto);
             }
 
@@ -175,15 +187,15 @@ namespace QLCT.Web.Controllers
             return RedirectToAction("Index", "PhanCong", new { maCt = dto.MaCt.Trim().ToUpper() });
         }
 
-        // 3. Thêm mới công trình (giữ tương thích luồng cũ)
+        // 3. Thêm mới công trình (FR-04: Chỉ Admin)
         [HttpGet]
         public IActionResult Create()
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (!CoQuyenQuanLyCongTrinh(user))
+            if (!SessionHelper.IsAdmin(user))
             {
-                TempData["Error"] = "Chỉ Admin, Manager và Phòng Thi công mới được thêm hồ sơ công trình.";
+                TempData["Error"] = "Chỉ Quản trị hệ thống (Admin) mới được khởi tạo hồ sơ công trình mới (FR-04).";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -202,9 +214,9 @@ namespace QLCT.Web.Controllers
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (!CoQuyenQuanLyCongTrinh(user))
+            if (!SessionHelper.IsAdmin(user))
             {
-                TempData["Error"] = "Bạn không có quyền thêm công trình.";
+                TempData["Error"] = "Chỉ Quản trị hệ thống (Admin) mới có quyền thêm công trình (FR-04).";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -220,15 +232,15 @@ namespace QLCT.Web.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // 4. Cập nhật công trình
+        // 4. Cập nhật công trình (Admin toàn hệ thống hoặc Manager phụ trách đúng dự án đó)
         [HttpGet]
         public async Task<IActionResult> Edit(string id)
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (!CoQuyenQuanLyCongTrinh(user))
+            if (!SessionHelper.IsAdminOrManager(user))
             {
-                TempData["Error"] = "Chỉ Admin, Manager và Phòng Thi công mới được cập nhật công trình.";
+                TempData["Error"] = "Chỉ Admin hoặc Manager phụ trách mới được cập nhật thông tin dự án.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -239,6 +251,15 @@ namespace QLCT.Web.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            if (!SessionHelper.IsAdmin(user) && result.DuLieu.NguoiQuanLyId != user.MaNd)
+            {
+                TempData["Error"] = $"Dự án '{id}' nằm ngoài phạm vi quản lý được giao cho bạn (AC-05).";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (SessionHelper.IsAdmin(user))
+                await LoadDanhSachManagerAsync();
+
             return View(result.DuLieu);
         }
 
@@ -247,10 +268,22 @@ namespace QLCT.Web.Controllers
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (!CoQuyenQuanLyCongTrinh(user))
+            if (!SessionHelper.IsAdminOrManager(user))
             {
                 TempData["Error"] = "Bạn không có quyền cập nhật công trình.";
                 return RedirectToAction(nameof(Index));
+            }
+
+            if (!SessionHelper.IsAdmin(user))
+            {
+                var hienTaiRes = await _api.GetAsync<CongTrinhDTO>($"api/CongTrinh/{Uri.EscapeDataString(id)}");
+                if (!hienTaiRes.ThanhCong || hienTaiRes.DuLieu == null || hienTaiRes.DuLieu.NguoiQuanLyId != user.MaNd)
+                {
+                    TempData["Error"] = $"Dự án '{id}' nằm ngoài phạm vi quản lý được giao cho bạn (AC-05).";
+                    return RedirectToAction(nameof(Index));
+                }
+                // Manager không được tự đổi người phụ trách dự án
+                dto.NguoiQuanLyId = hienTaiRes.DuLieu.NguoiQuanLyId;
             }
 
             dto.MaCt = id;
@@ -258,6 +291,8 @@ namespace QLCT.Web.Controllers
             if (!result.ThanhCong)
             {
                 ViewBag.Error = result.ThongBao;
+                if (SessionHelper.IsAdmin(user))
+                    await LoadDanhSachManagerAsync();
                 return View(dto);
             }
 
@@ -282,19 +317,30 @@ namespace QLCT.Web.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // 6. Phân công nhân sự vào Ban chỉ huy (giữ tương thích luồng cũ)
+        // 6. Phân công nhân sự vào Ban chỉ huy (chuyển qua api/PhanCong để áp đúng phạm vi Manager & Admin > Manager)
         [HttpPost]
         public async Task<IActionResult> ThemPhanCong(PhanCongDTO dto)
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (!CoQuyenQuanLyCongTrinh(user))
+            if (!SessionHelper.IsAdminOrManager(user))
             {
-                TempData["Error"] = "Bạn không có quyền phân công nhân sự.";
+                TempData["Error"] = "Chỉ Admin hoặc Manager phụ trách mới có quyền phân công nhân sự.";
                 return RedirectToAction(nameof(Details), new { id = dto.MaCt });
             }
 
-            var result = await _api.PostAsync("api/CongTrinh/phan-cong", dto);
+            var pcDto = new PhanCongDuAnDTO
+            {
+                MaCt = dto.MaCt,
+                MaNd = dto.MaNd,
+                VaiTroTrongCt = dto.VaiTroTrongCt,
+                NgayThamGia = dto.NgayThamGia,
+                NguoiPhanCongId = user.MaNd,
+                GhiChu = dto.GhiChu,
+                GuiEmailThongBao = false
+            };
+
+            var result = await _api.PostAsync("api/PhanCong", pcDto);
             TempData[result.ThanhCong ? "Success" : "Error"] = result.ThongBao;
             return RedirectToAction(nameof(Details), new { id = dto.MaCt });
         }

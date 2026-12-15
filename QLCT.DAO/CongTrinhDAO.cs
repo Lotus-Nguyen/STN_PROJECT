@@ -19,7 +19,9 @@ namespace QLCT.DAO
         // 1. Lấy danh sách công trình (có hỗ trợ tìm kiếm theo mã, tên hoặc chủ đầu tư)
         public List<CongTrinhDTO> LayDanhSach(string? tuKhoa = null)
         {
-            var query = _context.CongTrinhs.AsQueryable();
+            var query = _context.CongTrinhs
+                .Include(ct => ct.NguoiQuanLy)
+                .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(tuKhoa))
             {
@@ -46,7 +48,9 @@ namespace QLCT.DAO
                     ThoiGianThucHien = ct.ThoiGianThucHien,
                     MucTieu = ct.MucTieu,
                     TomLuoc = ct.TomLuoc,
-                    NguoiTaoId = ct.NguoiTaoId
+                    NguoiTaoId = ct.NguoiTaoId,
+                    NguoiQuanLyId = ct.NguoiQuanLyId,
+                    TenNguoiQuanLy = ct.NguoiQuanLy != null ? ct.NguoiQuanLy.HoTen : null
                 })
                 .ToList();
         }
@@ -55,6 +59,7 @@ namespace QLCT.DAO
         public CongTrinhDTO? LayTheoMa(string maCt)
         {
             return _context.CongTrinhs
+                .Include(ct => ct.NguoiQuanLy)
                 .Where(ct => ct.MaCt == maCt)
                 .Select(ct => new CongTrinhDTO
                 {
@@ -70,7 +75,9 @@ namespace QLCT.DAO
                     ThoiGianThucHien = ct.ThoiGianThucHien,
                     MucTieu = ct.MucTieu,
                     TomLuoc = ct.TomLuoc,
-                    NguoiTaoId = ct.NguoiTaoId
+                    NguoiTaoId = ct.NguoiTaoId,
+                    NguoiQuanLyId = ct.NguoiQuanLyId,
+                    TenNguoiQuanLy = ct.NguoiQuanLy != null ? ct.NguoiQuanLy.HoTen : null
                 })
                 .FirstOrDefault();
         }
@@ -97,14 +104,15 @@ namespace QLCT.DAO
                 ThoiGianThucHien = dto.ThoiGianThucHien,
                 MucTieu = dto.MucTieu,
                 TomLuoc = dto.TomLuoc,
-                NguoiTaoId = dto.NguoiTaoId
+                NguoiTaoId = dto.NguoiTaoId,
+                NguoiQuanLyId = dto.NguoiQuanLyId
             };
 
             _context.CongTrinhs.Add(entity);
             _context.SaveChanges();
         }
 
-        // 3b. Manager khởi tạo dự án mới theo KhoiTaoDuAnDTO
+        // 3b. Admin khởi tạo dự án mới theo KhoiTaoDuAnDTO (FR-04)
         public CongTrinhDTO KhoiTaoDuAn(KhoiTaoDuAnDTO dto)
         {
             var ngayKhoiTao = dto.NgayKhoiTao ?? DateOnly.FromDateTime(DateTime.Now);
@@ -124,7 +132,8 @@ namespace QLCT.DAO
                 MucTieu = string.IsNullOrWhiteSpace(dto.MucTieu) ? null : dto.MucTieu.Trim(),
                 TomLuoc = string.IsNullOrWhiteSpace(dto.TomLuoc) ? null : dto.TomLuoc.Trim(),
                 TrangThai = string.IsNullOrWhiteSpace(dto.TrangThai) ? "Đang triển khai" : dto.TrangThai.Trim(),
-                NguoiTaoId = dto.NguoiTaoId
+                NguoiTaoId = dto.NguoiTaoId,
+                NguoiQuanLyId = dto.NguoiQuanLyId
             };
 
             _context.CongTrinhs.Add(entity);
@@ -133,7 +142,7 @@ namespace QLCT.DAO
             return LayTheoMa(entity.MaCt)!;
         }
 
-        // 4. Cập nhật hồ sơ công trình (hỗ trợ cả các trường dự án mới)
+        // 4. Cập nhật hồ sơ công trình (hỗ trợ cả các trường dự án mới & Manager phụ trách)
         public bool CapNhatCongTrinh(string maCt, CongTrinhDTO dto)
         {
             var entity = _context.CongTrinhs.Find(maCt);
@@ -155,6 +164,7 @@ namespace QLCT.DAO
                 entity.MucTieu = dto.MucTieu;
             if (dto.TomLuoc != null)
                 entity.TomLuoc = dto.TomLuoc;
+            entity.NguoiQuanLyId = dto.NguoiQuanLyId;
 
             _context.SaveChanges();
             return true;
@@ -208,16 +218,15 @@ namespace QLCT.DAO
             return _context.PhanCongCongTrinhs.Any(pc => pc.MaCt == maCt && pc.MaNd == maNd && pc.TrangThai == "Đang tham gia");
         }
 
-        // 7. Phân công nhân sự vào công trình (giữ tương thích luồng cũ)
+        // 7. Phân công nhân sự vào công trình (tương thích luồng cũ + hỗ trợ khóa chính ma_phan_cong nhiều dòng)
         public void ThemPhanCong(PhanCongDTO dto)
         {
-            var existing = _context.PhanCongCongTrinhs.Find(dto.MaCt, dto.MaNd);
+            var existing = _context.PhanCongCongTrinhs
+                .FirstOrDefault(pc => pc.MaCt == dto.MaCt && pc.MaNd == dto.MaNd && pc.TrangThai == "Đang tham gia");
             if (existing != null)
             {
                 existing.VaiTroTrongCt = dto.VaiTroTrongCt;
                 existing.NgayThamGia = dto.NgayThamGia == default ? DateOnly.FromDateTime(DateTime.Now) : dto.NgayThamGia;
-                existing.TrangThai = "Đang tham gia";
-                existing.NgayThuHoi = null;
                 existing.GhiChu = dto.GhiChu;
             }
             else
@@ -228,6 +237,7 @@ namespace QLCT.DAO
                     MaNd = dto.MaNd,
                     VaiTroTrongCt = dto.VaiTroTrongCt,
                     NgayThamGia = dto.NgayThamGia == default ? DateOnly.FromDateTime(DateTime.Now) : dto.NgayThamGia,
+                    NgayCap = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified),
                     TrangThai = "Đang tham gia",
                     GhiChu = dto.GhiChu
                 };

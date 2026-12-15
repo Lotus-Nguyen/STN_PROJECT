@@ -1,5 +1,8 @@
-﻿using System.Net.Http.Json;
+﻿using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using QLCT.DTO;
 
 namespace QLCT.Web.Services
 {
@@ -12,9 +15,50 @@ namespace QLCT.Web.Services
             PropertyNameCaseInsensitive = true
         };
 
-        public ApiService(HttpClient http)
+        public ApiService(HttpClient http, IHttpContextAccessor httpContextAccessor)
         {
             _http = http;
+            var session = httpContextAccessor.HttpContext?.Session;
+            if (session != null)
+            {
+                var currentUser = SessionHelper.GetUser(session);
+                if (currentUser != null && currentUser.MaNd > 0)
+                {
+                    _http.DefaultRequestHeaders.Remove("X-User-Id");
+                    _http.DefaultRequestHeaders.Remove("X-Session-Version");
+                    _http.DefaultRequestHeaders.Add("X-User-Id", currentUser.MaNd.ToString());
+                    _http.DefaultRequestHeaders.Add("X-Session-Version", currentUser.PhienBanPhien.ToString());
+                }
+            }
+        }
+
+        // B1 (AC-07): Kiểm tra phiên đăng nhập đang mở trực tiếp với API
+        public async Task<(bool DaKiemTra, bool HopLe, string? LyDo)> KiemTraPhienAsync(int maNd, int phienBan)
+        {
+            try
+            {
+                var response = await _http.GetAsync($"api/NguoiDung/{maNd}/kiem-tra-phien?phienBan={phienBan}");
+                string content = await response.Content.ReadAsStringAsync();
+
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    return (true, false, LayThongBao(content, "Phiên đăng nhập đã bị thu hồi."));
+                }
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var dto = JsonSerializer.Deserialize<KiemTraPhienResponseDTO>(content, _jsonOptions);
+                    if (dto != null && !dto.HopLe)
+                        return (true, false, dto.ThongBao);
+                    return (true, true, null);
+                }
+
+                return (false, true, null);
+            }
+            catch
+            {
+                return (false, true, null);
+            }
         }
 
         // Trích xuất thông báo tiếng Việt từ JSON do QLCT.API trả về (kèm chi tiết validation errors nếu có)

@@ -28,6 +28,13 @@ namespace QLCT.API.Controllers
             return Ok(_bus.LayDanhSach(maPhongBan, trangThai, tuKhoa));
         }
 
+        // GET: api/NhanSu/chua-co-tai-khoan (FR-02 / FR-03: Hồ sơ Manager đã lập, chờ Admin cấp tài khoản)
+        [HttpGet("chua-co-tai-khoan")]
+        public IActionResult LayDanhSachChuaCoTaiKhoan()
+        {
+            return Ok(_bus.LayDanhSachChuaCoTaiKhoan());
+        }
+
         // GET: api/NhanSu/1 (theo mã hồ sơ MaHs)
         [HttpGet("{id:int}")]
         public IActionResult LayChiTiet(int id)
@@ -50,7 +57,22 @@ namespace QLCT.API.Controllers
             return Ok(data);
         }
 
-        // POST: api/NhanSu (Tạo hồ sơ chi tiết + sinh tài khoản + tự động gửi Email)
+        // POST: api/NhanSu/ho-so (FR-03: Manager chỉ lập hồ sơ lý lịch nhân sự, chưa tạo tài khoản đăng nhập)
+        [HttpPost("ho-so")]
+        public IActionResult LapHoSoChiLyLich([FromBody] LapHoSoNhanSuDTO dto)
+        {
+            var result = _bus.LapHoSoChiLyLich(dto);
+            if (!result.ThanhCong)
+                return BadRequest(new { message = result.ThongBao });
+
+            return Ok(new
+            {
+                message = result.ThongBao,
+                data = result.DuLieu
+            });
+        }
+
+        // POST: api/NhanSu (Admin tạo đồng thời hồ sơ chi tiết + sinh tài khoản + tự động gửi Email)
         [HttpPost]
         public async Task<IActionResult> TaoHoSoVaTaiKhoan([FromBody] TaoHoSoNhanSuDTO dto)
         {

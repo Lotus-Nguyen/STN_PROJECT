@@ -31,7 +31,11 @@ public partial class CongTrinh
 
     public int? NguoiTaoId { get; set; }
 
+    public int? NguoiQuanLyId { get; set; }
+
     public virtual NguoiDung? NguoiTao { get; set; }
+
+    public virtual NguoiDung? NguoiQuanLy { get; set; }
 
     public virtual ICollection<NhatKyThiCong> NhatKyThiCongs { get; set; } = new List<NhatKyThiCong>();
 

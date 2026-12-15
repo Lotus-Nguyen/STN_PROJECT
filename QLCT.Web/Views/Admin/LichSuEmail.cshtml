@@ -41,18 +41,20 @@
         <table class="table table-hover qlct-table mb-0">
             <thead>
                 <tr>
-                    <th>Thời gian gửi</th>
+                    <th>ID / Bản ghi</th>
+                    <th>Thời gian &amp; Số lần gửi</th>
                     <th>Người nhận</th>
                     <th>Loại email</th>
                     <th>Tiêu đề &amp; Tóm tắt</th>
                     <th>Trạng thái</th>
-                    <th>Chi tiết lỗi (nếu có)</th>
+                    <th>Chi tiết lỗi / Ghi chú</th>
+                    <th class="text-end">Thao tác (AC-08)</th>
                 </tr>
             </thead>
             <tbody>
                 @if (Model.Count == 0)
                 {
-                    <tr><td colspan="6" class="text-center text-muted py-4">Chưa có lịch sử gửi email nào.</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-4">Chưa có lịch sử gửi email nào.</td></tr>
                 }
                 @foreach (var item in Model)
                 {
@@ -60,7 +62,27 @@
                         : item.TrangThaiGui == "Thất bại" ? "status-pill-danger"
                         : "status-pill-warning";
                     <tr>
-                        <td class="small text-nowrap text-muted">@item.ThoiGianGui.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td class="small text-nowrap">
+                            <div class="fw-bold">#@item.MaEmail</div>
+                            @if (item.MaPhanCong.HasValue)
+                            {
+                                <span class="badge bg-light text-dark border">PC #@item.MaPhanCong</span>
+                            }
+                            @if (!string.IsNullOrEmpty(item.MaCt))
+                            {
+                                <div class="text-muted">@item.MaCt</div>
+                            }
+                        </td>
+                        <td class="small text-nowrap text-muted">
+                            <div>@item.ThoiGianGui.ToString("dd/MM/yyyy HH:mm:ss")</div>
+                            <div>
+                                <span class="badge bg-secondary-subtle text-dark">Lần gửi: @item.SoLanGui</span>
+                            </div>
+                            @if (item.LanThuLaiCuoi.HasValue)
+                            {
+                                <div style="font-size: 0.72rem;">Thử lại: @item.LanThuLaiCuoi.Value.ToString("dd/MM HH:mm:ss")</div>
+                            }
+                        </td>
                         <td>
                             <div class="fw-semibold small">@(item.TenNguoiNhan ?? "—")</div>
                             <div class="small text-muted">@item.EmailNhan</div>
@@ -71,7 +93,32 @@
                             <div class="small text-muted">@item.NoiDungTomTat</div>
                         </td>
                         <td><span class="status-pill @pill">@item.TrangThaiGui</span></td>
-                        <td class="small text-danger">@(string.IsNullOrEmpty(item.LoiChiTiet) ? "—" : item.LoiChiTiet)</td>
+                        <td class="small @(item.TrangThaiGui == "Thành công" ? "text-success" : "text-danger")">
+                            @(string.IsNullOrEmpty(item.LoiChiTiet) ? "—" : item.LoiChiTiet)
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (item.TrangThaiGui != "Thành công")
+                            {
+                                <form asp-action="GuiLaiEmail" method="post" class="d-inline">
+                                    <input type="hidden" name="maEmail" value="@item.MaEmail" />
+                                    <input type="hidden" name="dungHopThuGiaLap" value="false" />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm" title="Thử gửi lại qua SMTP đã cấu hình">
+                                        <i class="bi bi-arrow-repeat me-1"></i>Gửi lại SMTP
+                                    </button>
+                                </form>
+                                <form asp-action="GuiLaiEmail" method="post" class="d-inline ms-1">
+                                    <input type="hidden" name="maEmail" value="@item.MaEmail" />
+                                    <input type="hidden" name="dungHopThuGiaLap" value="true" />
+                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Gửi lại qua hộp thư kiểm thử cục bộ (.eml) để nghiệm thu AC-08">
+                                        <i class="bi bi-send-check me-1"></i>Test AC-08
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success-subtle text-success border"><i class="bi bi-check2-all me-1"></i>Hoàn tất</span>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>

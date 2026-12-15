@@ -1,13 +1,15 @@
 @model QLCT.DTO.KhoiTaoDuAnDTO
+@using QLCT.DTO
 @{
     ViewData["Title"] = "Khởi tạo Dự án mới";
+    var dsManager = ViewBag.DanhSachManager as List<NguoiDungResponseDTO> ?? new List<NguoiDungResponseDTO>();
 }
 
 <div class="qlct-page-header d-flex justify-content-between align-items-center">
     <div>
-        <span class="qlct-header-tag"><i class="bi bi-kanban-fill"></i> Không gian Manager</span>
+        <span class="qlct-header-tag"><i class="bi bi-kanban-fill"></i> Không gian Admin (FR-04)</span>
         <h3 class="fw-bold mb-1">Khởi tạo Dự án / Công trình mới</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">Nhập đầy đủ mã dự án, thời gian thực hiện, mục tiêu và tóm lược để hiển thị trên Poster dự án.</p>
+        <p class="mb-0 small" style="color: #CBD5E1;">Admin khởi tạo hồ sơ dự án mới và tùy chọn giao Manager phụ trách phạm vi điều phối nhân sự (FR-04 / AC-05).</p>
     </div>
     <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Danh sách dự án</a>
 </div>
@@ -52,15 +54,25 @@
                 <label class="form-label fw-semibold small">Hoàn thành dự kiến <span class="text-danger">*</span></label>
                 <input asp-for="NgayHoanThanhDuKien" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label class="form-label fw-semibold small">Thời gian thực hiện</label>
                 <input asp-for="ThoiGianThucHien" class="form-control" placeholder="VD: 6 tháng / 154 ngày" />
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label class="form-label fw-semibold small">Trạng thái ban đầu</label>
                 <select asp-for="TrangThai" class="form-select">
                     <option value="Đang triển khai">Đang triển khai</option>
                     <option value="Tạm dừng">Tạm dừng</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small">Manager phụ trách dự án <small class="text-muted">(Phạm vi quản lý)</small></label>
+                <select asp-for="NguoiQuanLyId" class="form-select">
+                    <option value="">-- Chỉ Admin trực tiếp quản lý --</option>
+                    @foreach (var mgr in dsManager)
+                    {
+                        <option value="@mgr.MaNd">@mgr.HoTen (@mgr.TenDangNhap)</option>
+                    }
                 </select>
             </div>
             <div class="col-12">

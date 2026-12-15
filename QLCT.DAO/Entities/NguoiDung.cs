@@ -25,13 +25,19 @@ public partial class NguoiDung
 
     public DateTime? LanDangNhapCuoi { get; set; }
 
+    public int PhienBanPhien { get; set; } = 1;
+
     public virtual ICollection<CongTrinh> CongTrinhs { get; set; } = new List<CongTrinh>();
+
+    public virtual ICollection<CongTrinh> CongTrinhQuanLys { get; set; } = new List<CongTrinh>();
 
     public virtual HoSoNhanSu? HoSoNhanSu { get; set; }
 
     public virtual ICollection<NguoiDung> InverseNguoiTao { get; set; } = new List<NguoiDung>();
 
     public virtual ICollection<LichSuEmail> LichSuEmails { get; set; } = new List<LichSuEmail>();
+
+    public virtual ICollection<LichSuEmail> LichSuEmailNguoiThuLais { get; set; } = new List<LichSuEmail>();
 
     public virtual VaiTro MaVaiTroNavigation { get; set; } = null!;
 
@@ -44,6 +50,8 @@ public partial class NguoiDung
     public virtual ICollection<PhanCongCongTrinh> PhanCongCongTrinhMaNdNavigations { get; set; } = new List<PhanCongCongTrinh>();
 
     public virtual ICollection<PhanCongCongTrinh> PhanCongCongTrinhNguoiPhanCongs { get; set; } = new List<PhanCongCongTrinh>();
+
+    public virtual ICollection<PhanCongCongTrinh> PhanCongCongTrinhNguoiThuHois { get; set; } = new List<PhanCongCongTrinh>();
 
     public virtual ICollection<PhieuYeuCauVatTu> PhieuYeuCauVatTus { get; set; } = new List<PhieuYeuCauVatTu>();
 }

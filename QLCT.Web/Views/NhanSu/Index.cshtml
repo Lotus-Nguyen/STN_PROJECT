@@ -1,7 +1,10 @@
 @model List<QLCT.DTO.HoSoNhanSuDTO>
 @using QLCT.DTO
+@using QLCT.Web.Services
 @{
     ViewData["Title"] = "Quản lý Hồ sơ Nhân sự";
+    var currentUser = SessionHelper.GetUser(Context.Session);
+    bool laAdminUser = SessionHelper.IsAdmin(currentUser);
     var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
     int? maPhongBan = ViewBag.MaPhongBan as int?;
     string? trangThai = ViewBag.TrangThai as string;
@@ -10,13 +13,13 @@
 
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
-        <span class="qlct-header-tag"><i class="bi bi-people-fill"></i> Không gian Manager</span>
-        <h3 class="fw-bold mb-1">Hồ sơ Nhân sự &amp; Cấp phát Tài khoản</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">Quản lý lý lịch chi tiết, phân cấp Trưởng phòng / Nhân viên, cấp tài khoản gửi mail tự động và thu hồi quyền.</p>
+        <span class="qlct-header-tag"><i class="bi bi-people-fill"></i> Quản lý Hồ sơ Nhân sự (FR-03)</span>
+        <h3 class="fw-bold mb-1">Danh sách Hồ sơ Nhân sự theo Đơn vị</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Manager lập và cập nhật hồ sơ lý lịch nhân sự (Trưởng phòng / Nhân viên); Quản trị hệ thống (Admin) sẽ cấp &amp; kiểm soát tài khoản đăng nhập (FR-02).</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a asp-action="Create" class="btn btn-amber px-4">
-            <i class="bi bi-person-plus-fill me-1"></i>Tạo hồ sơ &amp; Cấp tài khoản
+            <i class="bi bi-person-plus-fill me-1"></i>Lập hồ sơ nhân sự mới
         </a>
         <a asp-controller="PhanCong" asp-action="Index" class="btn btn-outline-light px-3">
             <i class="bi bi-person-check-fill me-1"></i>Phân công dự án
@@ -45,6 +48,7 @@
                 <option value="Tạm nghỉ" selected="@(trangThai == "Tạm nghỉ")">Tạm nghỉ</option>
                 <option value="Đã nghỉ việc" selected="@(trangThai == "Đã nghỉ việc")">Đã nghỉ việc</option>
                 <option value="Hoạt động" selected="@(trangThai == "Hoạt động")">TK: Hoạt động</option>
+                <option value="Chưa cấp tài khoản" selected="@(trangThai == "Chưa cấp tài khoản")">TK: Chưa cấp tài khoản</option>
                 <option value="Tạm khóa" selected="@(trangThai == "Tạm khóa")">TK: Tạm khóa</option>
                 <option value="Đã thu hồi" selected="@(trangThai == "Đã thu hồi")">TK: Đã thu hồi</option>
             </select>
@@ -86,7 +90,7 @@
                     string hsPill = hs.TrangThai == "Đang làm việc" ? "status-pill-success"
                         : hs.TrangThai == "Tạm nghỉ" ? "status-pill-warning" : "status-pill-danger";
                     string tkPill = hs.TrangThaiTaiKhoan == "Hoạt động" ? "status-pill-success"
-                        : hs.TrangThaiTaiKhoan == "Tạm khóa" ? "status-pill-warning" : "status-pill-danger";
+                        : (hs.TrangThaiTaiKhoan == "Tạm khóa" || !hs.DaCoTaiKhoan) ? "status-pill-warning" : "status-pill-danger";
                     string capBacPill = hs.CapBac is "Ban Giám đốc" or "Trưởng phòng" ? "status-pill-warning" : "status-pill-dark";
                     bool laAdmin = string.Equals(hs.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase);
 
@@ -110,8 +114,15 @@
                             </div>
                         </td>
                         <td>
-                            <div><code>@hs.TenDangNhap</code></div>
-                            <span class="status-pill status-pill-info mt-1">@hs.TenVaiTro</span>
+                            @if (hs.DaCoTaiKhoan)
+                            {
+                                <div><code>@hs.TenDangNhap</code></div>
+                                <span class="status-pill status-pill-info mt-1">@hs.TenVaiTro</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted small fst-italic">Chờ Admin cấp tài khoản</span>
+                            }
                         </td>
                         <td><span class="status-pill @hsPill">@hs.TrangThai</span></td>
                         <td><span class="status-pill @tkPill">@hs.TrangThaiTaiKhoan</span></td>
@@ -119,7 +130,13 @@
                             <a asp-action="Edit" asp-route-id="@hs.MaHs" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-pencil-square me-1"></i>Chi tiết / Sửa
                             </a>
-                            @if (!laAdmin)
+                            @if (laAdminUser && !hs.DaCoTaiKhoan)
+                            {
+                                <a asp-controller="Admin" asp-action="QuanLyTaiKhoan" class="btn btn-outline-warning btn-sm ms-1">
+                                    <i class="bi bi-key-fill me-1"></i>Cấp TK
+                                </a>
+                            }
+                            else if (laAdminUser && !laAdmin && hs.DaCoTaiKhoan)
                             {
                                 @if (hs.TrangThaiTaiKhoan == "Hoạt động")
                                 {

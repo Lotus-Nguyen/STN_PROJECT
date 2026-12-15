@@ -9,11 +9,13 @@ namespace QLCT.BUS
     {
         private readonly CongTrinhDAO _dao;
         private readonly NhatKyHeThongDAO _nhatKyDao;
+        private readonly NguoiDungDAO _nguoiDungDao;
 
-        public CongTrinhBUS(CongTrinhDAO dao, NhatKyHeThongDAO nhatKyDao)
+        public CongTrinhBUS(CongTrinhDAO dao, NhatKyHeThongDAO nhatKyDao, NguoiDungDAO nguoiDungDao)
         {
             _dao = dao;
             _nhatKyDao = nhatKyDao;
+            _nguoiDungDao = nguoiDungDao;
         }
 
         public List<CongTrinhDTO> LayDanhSach(string? tuKhoa = null)
@@ -28,6 +30,9 @@ namespace QLCT.BUS
 
         public (bool ThanhCong, string ThongBao) ThemCongTrinh(CongTrinhDTO dto)
         {
+            if (dto.NguoiTaoId.HasValue && !_nguoiDungDao.LaAdmin(dto.NguoiTaoId))
+                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền tạo công trình/dự án mới (FR-04).");
+
             if (string.IsNullOrWhiteSpace(dto.MaCt) || string.IsNullOrWhiteSpace(dto.TenCongTrinh))
                 return (false, "Mã công trình và tên công trình không được để trống.");
 
@@ -37,6 +42,10 @@ namespace QLCT.BUS
             if (dto.NgayHoanThanhDuKien <= dto.NgayKhoiCong)
                 return (false, "Ngày hoàn thành dự kiến phải sau ngày khởi công.");
 
+            var loiManager = KiemTraManagerPhuTrach(dto.NguoiQuanLyId);
+            if (loiManager != null)
+                return (false, loiManager);
+
             dto.MaCt = dto.MaCt.Trim().ToUpper();
             if (_dao.KiemTraTonTaiCongTrinh(dto.MaCt))
                 return (false, $"Mã công trình '{dto.MaCt}' đã tồn tại.");
@@ -45,9 +54,12 @@ namespace QLCT.BUS
             return (true, "Thêm hồ sơ công trình thành công.");
         }
 
-        // Manager khởi tạo dự án mới với đầy đủ trường mở rộng
+        // FR-04 / AC-03: Chỉ Admin khởi tạo dự án mới (và tùy chọn gán Manager phụ trách phạm vi)
         public (bool ThanhCong, string ThongBao, CongTrinhDTO? DuLieu) KhoiTaoDuAn(KhoiTaoDuAnDTO dto)
         {
+            if (!dto.NguoiTaoId.HasValue || !_nguoiDungDao.LaAdmin(dto.NguoiTaoId))
+                return (false, "Chỉ Quản trị hệ thống (Admin) mới có quyền khởi tạo dự án mới (FR-04).", null);
+
             if (string.IsNullOrWhiteSpace(dto.MaCt) || string.IsNullOrWhiteSpace(dto.TenCongTrinh))
                 return (false, "Mã dự án và tên dự án không được để trống.", null);
 
@@ -68,9 +80,13 @@ namespace QLCT.BUS
             if (dto.GiaTriHopDong <= 0)
                 return (false, "Giá trị hợp đồng phải lớn hơn 0.", null);
 
+            var loiManager = KiemTraManagerPhuTrach(dto.NguoiQuanLyId);
+            if (loiManager != null)
+                return (false, loiManager, null);
+
             dto.MaCt = dto.MaCt.Trim().ToUpper();
             if (_dao.KiemTraTonTaiCongTrinh(dto.MaCt))
-                return (false, $"Mã dự án '{dto.MaCt}' đã tồn tại.", null);
+                return (false, $"Mã dự án '{dto.MaCt}' đã tồn tại (AC-03).", null);
 
             var ketQua = _dao.KhoiTaoDuAn(dto);
 
@@ -79,9 +95,9 @@ namespace QLCT.BUS
                 "KHOI_TAO_DU_AN",
                 "cong_trinh",
                 ketQua.MaCt,
-                $"Khởi tạo dự án [{ketQua.MaCt}] {ketQua.TenCongTrinh}.",
+                $"Admin khởi tạo dự án [{ketQua.MaCt}] {ketQua.TenCongTrinh}.",
                 null,
-                $"ThoiGian={ketQua.ThoiGianThucHien}, TrangThai={ketQua.TrangThai}");
+                $"ThoiGian={ketQua.ThoiGianThucHien}, TrangThai={ketQua.TrangThai}, ManagerPhuTrach={ketQua.TenNguoiQuanLy ?? "Chỉ Admin"}");
 
             return (true, "Khởi tạo dự án thành công.", ketQua);
         }
@@ -94,10 +110,35 @@ namespace QLCT.BUS
             if (dto.NgayHoanThanhDuKien <= dto.NgayKhoiCong)
                 return (false, "Ngày hoàn thành dự kiến phải sau ngày khởi công.");
 
+            var loiManager = KiemTraManagerPhuTrach(dto.NguoiQuanLyId);
+            if (loiManager != null)
+                return (false, loiManager);
+
             bool ok = _dao.CapNhatCongTrinh(maCt, dto);
             if (!ok) return (false, $"Không tìm thấy công trình có mã '{maCt}'.");
 
             return (true, "Cập nhật công trình thành công.");
+        }
+
+        private string? KiemTraManagerPhuTrach(int? nguoiQuanLyId)
+        {
+            if (!nguoiQuanLyId.HasValue || nguoiQuanLyId.Value <= 0)
+                return null;
+
+            var mgr = _nguoiDungDao.LayTheoId(nguoiQuanLyId.Value);
+            if (mgr == null)
+                return $"Không tìm thấy tài khoản Manager phụ trách có mã ID = {nguoiQuanLyId.Value}.";
+
+            if (mgr.TrangThai != "Hoạt động")
+                return $"Tài khoản phụ trách '{mgr.HoTen}' đang ở trạng thái '{mgr.TrangThai}', không thể giao quản lý dự án.";
+
+            if (!string.Equals(mgr.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(mgr.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"Tài khoản '{mgr.HoTen}' có vai trò '{mgr.TenVaiTro}', chỉ có thể giao phạm vi quản lý dự án cho tài khoản Manager hoặc Admin.";
+            }
+
+            return null;
         }
 
         public (bool ThanhCong, string ThongBao) XoaCongTrinh(string maCt)

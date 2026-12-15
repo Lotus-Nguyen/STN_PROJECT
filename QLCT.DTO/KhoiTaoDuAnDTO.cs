@@ -18,5 +18,6 @@ namespace QLCT.DTO
         public string? TomLuoc { get; set; }
         public string? TrangThai { get; set; } = "Đang triển khai";
         public int? NguoiTaoId { get; set; }
+        public int? NguoiQuanLyId { get; set; } // Admin giao Manager phụ trách phạm vi dự án (FR-04 / FR-05 / AC-05)
     }
 }

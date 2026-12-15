@@ -25,8 +25,15 @@ namespace QLCT.Web.Controllers
         }
 
         [HttpGet]
-        public IActionResult Login()
+        public IActionResult Login(string? reason = null)
         {
+            if (!string.IsNullOrWhiteSpace(reason))
+            {
+                SessionHelper.Clear(HttpContext.Session);
+                ViewBag.Error = reason;
+                return View(new LoginRequestDTO());
+            }
+
             var existing = SessionHelper.GetUser(HttpContext.Session);
             if (existing != null)
                 return RedirectByRole(existing);

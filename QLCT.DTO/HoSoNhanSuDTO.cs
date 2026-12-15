@@ -2,11 +2,12 @@ using System;
 
 namespace QLCT.DTO
 {
-    // Hồ sơ lý lịch chi tiết nhân sự kèm thông tin phòng ban và trạng thái tài khoản
+    // Hồ sơ lý lịch chi tiết nhân sự kèm thông tin phòng ban và trạng thái tài khoản (nếu đã được Admin cấp)
     public class HoSoNhanSuDTO
     {
         public int MaHs { get; set; }
-        public int MaNd { get; set; }
+        public int? MaNd { get; set; }
+        public bool DaCoTaiKhoan => MaNd.HasValue && MaNd.Value > 0;
         public string MaNhanVien { get; set; } = string.Empty;
         public string HoTen { get; set; } = string.Empty;
         public DateOnly? NgaySinh { get; set; }
@@ -31,8 +32,28 @@ namespace QLCT.DTO
         public string? Email { get; set; }
         public int MaVaiTro { get; set; }
         public string TenVaiTro { get; set; } = string.Empty;
-        public string TrangThaiTaiKhoan { get; set; } = "Hoạt động"; // Hoạt động, Tạm khóa, Đã thu hồi
+        public string TrangThaiTaiKhoan { get; set; } = "Chưa cấp tài khoản"; // Hoạt động, Tạm khóa, Đã thu hồi, Chưa cấp tài khoản
         public DateTime? LanDangNhapCuoi { get; set; }
+    }
+
+    // FR-03: Manager chỉ lập Hồ sơ lý lịch nhân sự theo đơn vị (CHƯA tạo tài khoản đăng nhập)
+    public class LapHoSoNhanSuDTO
+    {
+        public string? MaNhanVien { get; set; }
+        public string HoTen { get; set; } = string.Empty;
+        public DateOnly? NgaySinh { get; set; }
+        public string? GioiTinh { get; set; }
+        public string? SoCccd { get; set; }
+        public string? SoDienThoai { get; set; }
+        public string? EmailCaNhan { get; set; }
+        public string? DiaChi { get; set; }
+        public int? MaPhongBan { get; set; }
+        public string? CapBac { get; set; } = "Nhân viên";
+        public string? ChucDanh { get; set; } = "Nhân viên";
+        public string? TrinhDoChuyenMon { get; set; }
+        public DateOnly? NgayVaoLam { get; set; }
+        public string? GhiChu { get; set; }
+        public int? NguoiTaoId { get; set; }
     }
 
     // Dùng khi Manager tạo mới đồng thời Hồ sơ nhân sự chi tiết + Tài khoản đăng nhập

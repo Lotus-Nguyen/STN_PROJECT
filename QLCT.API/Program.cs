@@ -12,6 +12,19 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Bật CORS để Frontend của BA (React / Vue / Next.js / HTML) gọi API mượt mà không bị trình duyệt chặn
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontendBA", policy =>
+    {
+        policy
+            .SetIsOriginAllowed(_ => true)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
 // Dòng kết nối PostgreSQL (hỗ trợ cả định dạng chuẩn Host=... và URI postgresql://... của Neon/Render)
 static string ChuanHoaChuoiKetNoi(string? raw)
 {
@@ -80,7 +93,7 @@ app.Use(async (context, next) =>
         string msg = pgEx?.SqlState switch
         {
             "28P01" => "Sai mật khẩu kết nối PostgreSQL! Vui lòng mở file QLCT.API/appsettings.json và sửa Password=... trong DefaultConnection khớp với mật khẩu PostgreSQL trên máy bạn.",
-            "3D000" => "Chưa tìm thấy cơ sở dữ liệu 'Project_QLCongTrinh_LTCSDL' trên PostgreSQL. Vui lòng tạo database và chạy script QLCongTrinh.sql.",
+            "3D000" => "Chưa tìm thấy cơ sở dữ liệu 'STN_QLCongTrinh' trên PostgreSQL. Vui lòng tạo database và chạy script khởi tạo trong thư mục Database.",
             _ => $"Không kết nối được tới máy chủ PostgreSQL ({pgEx?.MessageText ?? ex.Message}). Vui lòng kiểm tra dịch vụ PostgreSQL và chuỗi kết nối DefaultConnection."
         };
 
@@ -108,6 +121,49 @@ if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RENDER")))
 {
     app.UseHttpsRedirection();
 }
+
+app.UseCors("AllowFrontendBA");
+
+// B1 (AC-07): Middleware kiểm tra trạng thái & phiên bản phiên trên mọi API request có gắn X-User-Id
+// Giúp cả QLCT.Web lẫn Frontend của BA bị từ chối tức thì (401 Unauthorized) ngay khi Admin thu hồi/khóa tài khoản.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+    bool boQua = path.StartsWith("/health", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/api/NguoiDung/login", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("/kiem-tra-phien", StringComparison.OrdinalIgnoreCase);
+
+    if (!boQua &&
+        context.Request.Headers.TryGetValue("X-User-Id", out var uidValues) &&
+        int.TryParse(uidValues.FirstOrDefault(), out int userId) &&
+        userId > 0)
+    {
+        int? phienBan = null;
+        if (context.Request.Headers.TryGetValue("X-Session-Version", out var verValues) &&
+            int.TryParse(verValues.FirstOrDefault(), out int ver))
+        {
+            phienBan = ver;
+        }
+
+        var ndDao = context.RequestServices.GetRequiredService<NguoiDungDAO>();
+        var check = ndDao.KiemTraPhien(userId, phienBan);
+        if (!check.HopLe)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            context.Response.ContentType = "application/json; charset=utf-8";
+            await context.Response.WriteAsJsonAsync(new
+            {
+                message = check.ThongBao,
+                maLoi = "SESSION_REVOKED",
+                trangThai = check.TrangThai
+            });
+            return;
+        }
+    }
+
+    await next();
+});
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "QLCT.API" }));
 

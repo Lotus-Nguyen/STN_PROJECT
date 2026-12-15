@@ -9,7 +9,16 @@
     <div>
         <span class="qlct-header-tag font-mono-tech"><i class="bi bi-person-lines-fill"></i> @Model.MaNhanVien</span>
         <h3 class="fw-bold mb-1">Chi tiết &amp; Chỉnh sửa Hồ sơ: @Model.HoTen</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">Tài khoản: <strong class="text-white">@Model.TenDangNhap</strong> · Vai trò: <strong class="text-white">@Model.TenVaiTro</strong> · Trạng thái TK: <strong class="text-white">@Model.TrangThaiTaiKhoan</strong></p>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            @if (Model.DaCoTaiKhoan)
+            {
+                <span>Tài khoản: <strong class="text-white">@Model.TenDangNhap</strong> · Vai trò: <strong class="text-white">@Model.TenVaiTro</strong> · Trạng thái TK: <strong class="text-white">@Model.TrangThaiTaiKhoan</strong></span>
+            }
+            else
+            {
+                <span>Tài khoản: <strong class="text-warning">Chưa cấp tài khoản (chờ Admin cấp ở mục Quản lý Tài khoản)</strong></span>
+            }
+        </p>
     </div>
     <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Danh sách nhân sự</a>
 </div>

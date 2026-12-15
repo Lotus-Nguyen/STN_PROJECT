@@ -37,12 +37,14 @@ namespace QLCT.Web.Controllers
             if (redirect != null) return redirect;
 
             var usersTask = _api.GetAsync<List<NguoiDungResponseDTO>>("api/NguoiDung");
+            var choCapTask = _api.GetAsync<List<HoSoNhanSuDTO>>("api/NhanSu/chua-co-tai-khoan");
             var logsTask = _api.GetAsync<List<NhatKyHeThongDTO>>("api/NguoiDung/admin/nhat-ky-he-thong?soLuong=100");
             var emailsTask = _api.GetAsync<List<LichSuEmailDTO>>("api/NguoiDung/admin/lich-su-email?soLuong=100");
 
-            await Task.WhenAll(usersTask, logsTask, emailsTask);
+            await Task.WhenAll(usersTask, choCapTask, logsTask, emailsTask);
 
             var users = usersTask.Result.DuLieu ?? new List<NguoiDungResponseDTO>();
+            var choCap = choCapTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>();
             var logs = logsTask.Result.DuLieu ?? new List<NhatKyHeThongDTO>();
             var emails = emailsTask.Result.DuLieu ?? new List<LichSuEmailDTO>();
 
@@ -53,6 +55,7 @@ namespace QLCT.Web.Controllers
                     string.Equals(u.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase)
                     && u.TrangThai == "Hoạt động"),
                 SoTaiKhoanBiKhoaHoacThuHoi = users.Count(u => u.TrangThai != "Hoạt động"),
+                SoHoSoChoCapTaiKhoan = choCap.Count,
                 TongNhatKyHeThong = logs.Count,
                 TongEmailDaGui = emails.Count,
                 SoEmailThanhCong = emails.Count(e => e.TrangThaiGui == "Thành công"),
@@ -71,8 +74,9 @@ namespace QLCT.Web.Controllers
             if (redirect != null) return redirect;
 
             var usersTask = _api.GetAsync<List<NguoiDungResponseDTO>>("api/NguoiDung");
+            var choCapTask = _api.GetAsync<List<HoSoNhanSuDTO>>("api/NhanSu/chua-co-tai-khoan");
             var pbTask = _api.GetAsync<List<PhongBanDTO>>("api/PhongBan");
-            await Task.WhenAll(usersTask, pbTask);
+            await Task.WhenAll(usersTask, choCapTask, pbTask);
 
             if (!usersTask.Result.ThanhCong)
                 TempData["Error"] = usersTask.Result.ThongBao;
@@ -80,6 +84,7 @@ namespace QLCT.Web.Controllers
             var vm = new AdminQuanLyTaiKhoanViewModel
             {
                 DanhSachTaiKhoan = usersTask.Result.DuLieu ?? new List<NguoiDungResponseDTO>(),
+                DanhSachHoSoChuaCoTaiKhoan = choCapTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>(),
                 DanhSachPhongBan = pbTask.Result.DuLieu ?? new List<PhongBanDTO>(),
                 FormTaoManager = new TaoTaiKhoanManagerDTO
                 {
@@ -90,6 +95,30 @@ namespace QLCT.Web.Controllers
             };
 
             return View(vm);
+        }
+
+        // 2a-0. FR-02: Admin cấp tài khoản đăng nhập cho Hồ sơ nhân sự đã được Manager lập
+        [HttpPost]
+        public async Task<IActionResult> CapTaiKhoanTuHoSo(CapTaiKhoanTuHoSoDTO dto)
+        {
+            var (admin, redirect) = KiemTraQuyenAdmin();
+            if (redirect != null || admin == null) return redirect!;
+
+            dto.NguoiThucHienId = admin.MaNd;
+            var res = await _api.PostWithEmailStatusAsync("api/NguoiDung/admin/cap-tai-khoan", dto);
+
+            if (!res.ThanhCong)
+            {
+                TempData["Error"] = res.ThongBao;
+            }
+            else
+            {
+                TempData["Success"] = res.ThongBao;
+                if (!string.IsNullOrWhiteSpace(res.ThongBaoEmail))
+                    TempData["Info"] = $"Trạng thái Email: {res.ThongBaoEmail}";
+            }
+
+            return RedirectToAction(nameof(QuanLyTaiKhoan));
         }
 
         // 2a. Tạo tài khoản Manager mới
@@ -215,6 +244,37 @@ namespace QLCT.Web.Controllers
             ViewBag.LoaiEmail = loaiEmail;
             ViewBag.SoLuong = soLuong;
             return View(res.DuLieu ?? new List<LichSuEmailDTO>());
+        }
+
+        // 4b. B2 (AC-08): Gửi lại Email lỗi trên cùng bản ghi nghiệp vụ
+        [HttpPost]
+        public async Task<IActionResult> GuiLaiEmail(int maEmail, bool dungHopThuGiaLap = false)
+        {
+            var (admin, redirect) = KiemTraQuyenAdmin();
+            if (redirect != null || admin == null) return redirect!;
+
+            var res = await _api.PostDataAsync<LichSuEmailDTO>(
+                $"api/NguoiDung/admin/lich-su-email/{maEmail}/gui-lai",
+                new GuiLaiEmailRequestDTO
+                {
+                    NguoiThucHienId = admin.MaNd,
+                    DungHopThuGiaLap = dungHopThuGiaLap
+                });
+
+            if (!res.ThanhCong)
+            {
+                TempData["Error"] = res.ThongBao;
+            }
+            else if (res.DuLieu?.TrangThaiGui == "Thành công")
+            {
+                TempData["Success"] = res.ThongBao;
+            }
+            else
+            {
+                TempData["Info"] = res.ThongBao;
+            }
+
+            return RedirectToAction(nameof(LichSuEmail));
         }
     }
 }

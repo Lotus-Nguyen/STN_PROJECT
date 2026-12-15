@@ -46,6 +46,12 @@ namespace QLCT.BUS
             return _dao.LayDanhSach(maPhongBan, trangThai, tuKhoa);
         }
 
+        // FR-02 / FR-03: Danh sách hồ sơ nhân sự do Manager lập, đang chờ Admin cấp tài khoản
+        public List<HoSoNhanSuDTO> LayDanhSachChuaCoTaiKhoan()
+        {
+            return _dao.LayDanhSachChuaCoTaiKhoan();
+        }
+
         public HoSoNhanSuDTO? LayTheoMaHs(int maHs)
         {
             return _dao.LayTheoMaHs(maHs);
@@ -56,9 +62,63 @@ namespace QLCT.BUS
             return _dao.LayTheoMaNd(maNd);
         }
 
-        // Tạo hồ sơ nhân sự + sinh tài khoản (trả ra mật khẩu tạm để API gửi EmailService)
+        // FR-03: Manager chỉ lập hồ sơ lý lịch nhân sự theo đơn vị (CHƯA tạo tài khoản đăng nhập)
+        public (bool ThanhCong, string ThongBao, HoSoNhanSuDTO? DuLieu) LapHoSoChiLyLich(LapHoSoNhanSuDTO dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.HoTen))
+                return (false, "Họ tên nhân sự không được để trống.", null);
+
+            if (!string.IsNullOrWhiteSpace(dto.EmailCaNhan))
+            {
+                if (!LaEmailHopLe(dto.EmailCaNhan))
+                    return (false, "Địa chỉ email cá nhân không hợp lệ.", null);
+
+                // B4: Đối chiếu trùng Email với hồ sơ/tài khoản hiện có theo Mục 4 đặc tả BA
+                var hoSoTrung = _dao.TimHoSoTheoEmail(dto.EmailCaNhan);
+                if (hoSoTrung != null)
+                {
+                    string thongTinTk = hoSoTrung.DaCoTaiKhoan
+                        ? $"Tài khoản '{hoSoTrung.TenDangNhap}' ({hoSoTrung.TenVaiTro})"
+                        : "Chưa cấp tài khoản";
+                    return (false, $"Email '{dto.EmailCaNhan.Trim()}' đã thuộc về hồ sơ [{hoSoTrung.MaNhanVien}] {hoSoTrung.HoTen} (Phòng ban: {hoSoTrung.TenPhongBan ?? "Chưa gán"}, {thongTinTk}). Vui lòng đối chiếu hồ sơ hiện có thay vì lập trùng.", null);
+                }
+            }
+
+            if (dto.MaPhongBan.HasValue && !_phongBanDao.KiemTraTonTaiId(dto.MaPhongBan.Value))
+                return (false, $"Phòng ban có mã '{dto.MaPhongBan.Value}' không tồn tại.", null);
+
+            if (!string.IsNullOrWhiteSpace(dto.MaNhanVien) && _dao.KiemTraTrungMaNhanVien(dto.MaNhanVien))
+                return (false, $"Mã nhân viên '{dto.MaNhanVien.Trim().ToUpper()}' đã tồn tại.", null);
+
+            if (!string.IsNullOrWhiteSpace(dto.SoCccd) && _dao.KiemTraTrungCccd(dto.SoCccd))
+                return (false, $"Số CCCD '{dto.SoCccd.Trim()}' đã tồn tại trong hệ thống.", null);
+
+            if (!string.IsNullOrWhiteSpace(dto.CapBac) && !CapBacHopLe.Contains(dto.CapBac.Trim()))
+                return (false, "Cấp bậc chỉ nhận: 'Ban Giám đốc', 'Trưởng phòng', 'Phó phòng', 'Nhân viên'.", null);
+
+            if (!string.IsNullOrWhiteSpace(dto.GioiTinh) && !GioiTinhHopLe.Contains(dto.GioiTinh.Trim()))
+                return (false, "Giới tính chỉ nhận: 'Nam', 'Nữ', 'Khác'.", null);
+
+            var ketQua = _dao.LapHoSoChiLyLich(dto);
+
+            _nhatKyDao.GhiNhatKy(
+                dto.NguoiTaoId,
+                "LAP_HO_SO_NHAN_SU",
+                "ho_so_nhan_su",
+                ketQua.MaHs.ToString(),
+                $"Lập hồ sơ nhân sự {ketQua.MaNhanVien} ({ketQua.HoTen}) — chờ Admin cấp tài khoản.",
+                null,
+                $"PhongBan={ketQua.TenPhongBan}, CapBac={ketQua.CapBac}, ChucDanh={ketQua.ChucDanh}, TrangThaiTK=Chưa cấp tài khoản");
+
+            return (true, "Lập hồ sơ nhân sự thành công. Hồ sơ đã sẵn sàng để Quản trị hệ thống (Admin) cấp tài khoản đăng nhập.", ketQua);
+        }
+
+        // Tạo hồ sơ nhân sự + sinh tài khoản đồng thời (Chỉ Admin được phép theo FR-02 / AC-01)
         public (bool ThanhCong, string ThongBao, HoSoNhanSuDTO? DuLieu, string? MatKhauTam) TaoHoSoVaTaiKhoan(TaoHoSoNhanSuDTO dto)
         {
+            if (!dto.NguoiTaoId.HasValue || !_nguoiDungDao.LaAdmin(dto.NguoiTaoId))
+                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền tạo tài khoản đăng nhập (FR-02). Manager vui lòng dùng chức năng lập hồ sơ nhân sự (POST /api/NhanSu/ho-so).", null, null);
+
             if (string.IsNullOrWhiteSpace(dto.HoTen) || string.IsNullOrWhiteSpace(dto.TenDangNhap))
                 return (false, "Họ tên và tên đăng nhập không được để trống.", null, null);
 
@@ -136,6 +196,16 @@ namespace QLCT.BUS
             if (!string.IsNullOrWhiteSpace(dto.SoCccd) && _dao.KiemTraTrungCccd(dto.SoCccd, maHs))
                 return (false, $"Số CCCD '{dto.SoCccd.Trim()}' đã thuộc về nhân sự khác.", null);
 
+            if (!string.IsNullOrWhiteSpace(dto.EmailCaNhan))
+            {
+                if (!LaEmailHopLe(dto.EmailCaNhan))
+                    return (false, "Địa chỉ email cá nhân không hợp lệ.", null);
+
+                var hoSoTrung = _dao.TimHoSoTheoEmail(dto.EmailCaNhan, maHs);
+                if (hoSoTrung != null)
+                    return (false, $"Email '{dto.EmailCaNhan.Trim()}' đã được sử dụng bởi hồ sơ [{hoSoTrung.MaNhanVien}] {hoSoTrung.HoTen}. Vui lòng đối chiếu hồ sơ hiện có.", null);
+            }
+
             if (!string.IsNullOrWhiteSpace(dto.CapBac) && !CapBacHopLe.Contains(dto.CapBac.Trim()))
                 return (false, "Cấp bậc chỉ nhận: 'Ban Giám đốc', 'Trưởng phòng', 'Phó phòng', 'Nhân viên'.", null);
 
@@ -145,8 +215,15 @@ namespace QLCT.BUS
             if (!string.IsNullOrWhiteSpace(dto.TrangThai) && !TrangThaiHoSoHopLe.Contains(dto.TrangThai.Trim()))
                 return (false, "Trạng thái hồ sơ chỉ nhận: 'Đang làm việc', 'Tạm nghỉ', 'Đã nghỉ việc'.", null);
 
-            if (dto.MaVaiTro.HasValue && dto.MaVaiTro.Value > 0 && !_nguoiDungDao.KiemTraTonTaiVaiTro(dto.MaVaiTro.Value))
-                return (false, $"Mã vai trò '{dto.MaVaiTro.Value}' không tồn tại.", null);
+            if (dto.MaVaiTro.HasValue && dto.MaVaiTro.Value > 0)
+            {
+                if (!_nguoiDungDao.KiemTraTonTaiVaiTro(dto.MaVaiTro.Value))
+                    return (false, $"Mã vai trò '{dto.MaVaiTro.Value}' không tồn tại.", null);
+
+                // AC-01 / FR-02: Chỉ Admin mới được thay đổi vai trò hệ thống hoặc cấp quyền Admin/Manager
+                if (dto.MaVaiTro.Value != cu.MaVaiTro && (!dto.NguoiThucHienId.HasValue || !_nguoiDungDao.LaAdmin(dto.NguoiThucHienId)))
+                    return (false, "Chỉ Quản trị hệ thống (Admin) mới có quyền thay đổi vai trò hệ thống hoặc cấp quyền Admin/Manager (AC-01).", null);
+            }
 
             var ketQua = _dao.CapNhatHoSo(maHs, dto);
 
@@ -164,14 +241,21 @@ namespace QLCT.BUS
 
         public (bool ThanhCong, string ThongBao, HoSoNhanSuDTO? DuLieu) ThuHoiTaiKhoanNhanSu(int maHs, int? nguoiThucHienId = null, string? lyDo = null)
         {
+            // FR-02: Chỉ Admin có thẩm quyền thu hồi tài khoản đăng nhập
+            if (!nguoiThucHienId.HasValue || !_nguoiDungDao.LaAdmin(nguoiThucHienId))
+                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền thu hồi tài khoản đăng nhập (FR-02).", null);
+
             var cu = _dao.LayTheoMaHs(maHs);
             if (cu == null)
                 return (false, $"Không tìm thấy hồ sơ nhân sự có mã ID = {maHs}.", null);
 
+            if (!cu.DaCoTaiKhoan || !cu.MaNd.HasValue)
+                return (false, $"Hồ sơ nhân sự '{cu.HoTen}' chưa được cấp tài khoản đăng nhập nên không thể thu hồi.", null);
+
             if (string.Equals(cu.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase))
                 return (false, "Không thể thu hồi tài khoản của Quản trị hệ thống (Admin).", null);
 
-            if (nguoiThucHienId.HasValue && nguoiThucHienId.Value == cu.MaNd)
+            if (nguoiThucHienId.Value == cu.MaNd.Value)
                 return (false, "Không thể tự thu hồi tài khoản của chính mình.", null);
 
             var ketQua = _dao.CapNhatTrangThaiDongBo(maHs, "Đã thu hồi", "Đã nghỉ việc");
@@ -190,9 +274,16 @@ namespace QLCT.BUS
 
         public (bool ThanhCong, string ThongBao, HoSoNhanSuDTO? DuLieu) KichHoatTaiKhoanNhanSu(int maHs, int? nguoiThucHienId = null, string? lyDo = null)
         {
+            // FR-02: Chỉ Admin có thẩm quyền kích hoạt / mở khóa tài khoản đăng nhập
+            if (!nguoiThucHienId.HasValue || !_nguoiDungDao.LaAdmin(nguoiThucHienId))
+                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền khôi phục/kích hoạt tài khoản đăng nhập (FR-02).", null);
+
             var cu = _dao.LayTheoMaHs(maHs);
             if (cu == null)
                 return (false, $"Không tìm thấy hồ sơ nhân sự có mã ID = {maHs}.", null);
+
+            if (!cu.DaCoTaiKhoan || !cu.MaNd.HasValue)
+                return (false, $"Hồ sơ nhân sự '{cu.HoTen}' chưa được cấp tài khoản đăng nhập. Vui lòng cấp tài khoản tại trang Quản lý Tài khoản.", null);
 
             var ketQua = _dao.CapNhatTrangThaiDongBo(maHs, "Hoạt động", "Đang làm việc");
 

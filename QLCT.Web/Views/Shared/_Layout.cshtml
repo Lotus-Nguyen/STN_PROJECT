@@ -49,19 +49,24 @@
                                 <li class="nav-item">
                                     <a class="nav-link @(currentController == "Admin" && currentAction == "QuanLyTaiKhoan" ? "active" : "")"
                                        asp-controller="Admin" asp-action="QuanLyTaiKhoan">
-                                        <i class="bi bi-shield-lock me-1"></i>Tài khoản &amp; Manager
+                                        <i class="bi bi-shield-lock me-1"></i>Tài khoản &amp; Phân quyền
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link @(currentController == "CongTrinh" ? "active" : "")"
+                                       asp-controller="CongTrinh" asp-action="Index">
+                                        <i class="bi bi-kanban-fill me-1"></i>Dự án
                                     </a>
                                 </li>
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle @(currentController is "PhongBan" or "NhanSu" or "PhanCong" or "CongTrinh" ? "active" : "")"
+                                    <a class="nav-link dropdown-toggle @(currentController is "PhongBan" or "NhanSu" or "PhanCong" or "NhatKy" or "VatTu" ? "active" : "")"
                                        href="#" role="button" data-bs-toggle="dropdown">
-                                        <i class="bi bi-diagram-3 me-1"></i>Tổ chức &amp; Dự án
+                                        <i class="bi bi-diagram-3 me-1"></i>Tổ chức &amp; Điều phối
                                     </a>
                                     <ul class="dropdown-menu">
                                         <li><a class="dropdown-item" asp-controller="PhongBan" asp-action="Index"><i class="bi bi-building me-2"></i>Phòng ban</a></li>
                                         <li><a class="dropdown-item" asp-controller="NhanSu" asp-action="Index"><i class="bi bi-people me-2"></i>Hồ sơ Nhân sự</a></li>
                                         <li><hr class="dropdown-divider" /></li>
-                                        <li><a class="dropdown-item" asp-controller="CongTrinh" asp-action="Index"><i class="bi bi-kanban me-2"></i>Hồ sơ Công trình</a></li>
                                         <li><a class="dropdown-item" asp-controller="PhanCong" asp-action="Index"><i class="bi bi-person-check me-2"></i>Phân công Dự án</a></li>
                                         <li><hr class="dropdown-divider" /></li>
                                         <li><a class="dropdown-item" asp-controller="NhatKy" asp-action="Index"><i class="bi bi-journal-text me-2"></i>Nhật ký Thi công</a></li>

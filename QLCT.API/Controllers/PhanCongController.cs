@@ -41,9 +41,11 @@ namespace QLCT.API.Controllers
                 return BadRequest(new { message = result.ThongBao });
 
             bool emailThanhCong = false;
-            string thongBaoEmail = "Không gửi email theo cấu hình yêu cầu.";
+            string thongBaoEmail = result.KhongThayDoiTrungLap
+                ? "Không gửi lại email vì nhân sự đã có đúng phân công này (AC-04)."
+                : "Không gửi email theo cấu hình yêu cầu.";
 
-            if (dto.GuiEmailThongBao && result.DuLieu != null && result.CongTrinh != null && !string.IsNullOrWhiteSpace(result.DuLieu.Email))
+            if (!result.KhongThayDoiTrungLap && dto.GuiEmailThongBao && result.DuLieu != null && result.CongTrinh != null && !string.IsNullOrWhiteSpace(result.DuLieu.Email))
             {
                 var mailRes = await _emailService.GuiEmailPhanCongDuAnAsync(
                     nguoiNhanId: result.DuLieu.MaNd,
@@ -56,7 +58,8 @@ namespace QLCT.API.Controllers
                     mucTieu: result.CongTrinh.MucTieu,
                     tomLuoc: result.CongTrinh.TomLuoc,
                     ngayKhoiCong: result.CongTrinh.NgayKhoiCong,
-                    ngayHoanThanhDuKien: result.CongTrinh.NgayHoanThanhDuKien);
+                    ngayHoanThanhDuKien: result.CongTrinh.NgayHoanThanhDuKien,
+                    maPhanCong: result.DuLieu.MaPhanCong);
 
                 emailThanhCong = mailRes.ThanhCong;
                 thongBaoEmail = mailRes.ThongBao;
@@ -66,6 +69,7 @@ namespace QLCT.API.Controllers
             {
                 message = result.ThongBao,
                 data = result.DuLieu,
+                khongThayDoiTrungLap = result.KhongThayDoiTrungLap,
                 emailGuiThanhCong = emailThanhCong,
                 thongBaoEmail
             });
@@ -90,7 +94,11 @@ namespace QLCT.API.Controllers
                 if (result.ThanhCong)
                 {
                     soThanhCong++;
-                    if (item.GuiEmailThongBao && result.DuLieu != null && result.CongTrinh != null && !string.IsNullOrWhiteSpace(result.DuLieu.Email))
+                    if (result.KhongThayDoiTrungLap)
+                    {
+                        thongBaoEmail = "Không gửi email trùng lặp (AC-04).";
+                    }
+                    else if (item.GuiEmailThongBao && result.DuLieu != null && result.CongTrinh != null && !string.IsNullOrWhiteSpace(result.DuLieu.Email))
                     {
                         var mailRes = await _emailService.GuiEmailPhanCongDuAnAsync(
                             nguoiNhanId: result.DuLieu.MaNd,
@@ -103,7 +111,8 @@ namespace QLCT.API.Controllers
                             mucTieu: result.CongTrinh.MucTieu,
                             tomLuoc: result.CongTrinh.TomLuoc,
                             ngayKhoiCong: result.CongTrinh.NgayKhoiCong,
-                            ngayHoanThanhDuKien: result.CongTrinh.NgayHoanThanhDuKien);
+                            ngayHoanThanhDuKien: result.CongTrinh.NgayHoanThanhDuKien,
+                            maPhanCong: result.DuLieu.MaPhanCong);
 
                         emailThanhCong = mailRes.ThanhCong;
                         thongBaoEmail = mailRes.ThongBao;

@@ -11,7 +11,10 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a asp-action="QuanLyTaiKhoan" class="btn btn-amber px-4">
-            <i class="bi bi-person-plus-fill me-1"></i>Quản lý Tài khoản &amp; Manager
+            <i class="bi bi-person-plus-fill me-1"></i>Quản lý Tài khoản &amp; Phân quyền
+        </a>
+        <a asp-controller="CongTrinh" asp-action="KhoiTao" class="btn btn-outline-light px-3">
+            <i class="bi bi-rocket-takeoff-fill me-1"></i>Khởi tạo dự án (FR-04)
         </a>
         <a asp-action="NhatKyHeThong" class="btn btn-outline-light px-3">
             <i class="bi bi-activity me-1"></i>Nhật ký hệ thống
@@ -26,7 +29,7 @@
             <div>
                 <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">Tổng số tài khoản</div>
                 <div class="fs-2 fw-bold text-dark mt-1 font-mono-tech">@Model.TongTaiKhoan</div>
-                <div class="small fw-semibold text-danger">@Model.SoTaiKhoanBiKhoaHoacThuHoi đang khóa/thu hồi</div>
+                <div class="small fw-semibold text-danger">@Model.SoTaiKhoanBiKhoaHoacThuHoi khóa/thu hồi · <span class="text-warning">@Model.SoHoSoChoCapTaiKhoan hồ sơ chờ cấp TK</span></div>
             </div>
             <span class="qlct-stat-icon icon-ink">
                 <i class="bi bi-people-fill"></i>

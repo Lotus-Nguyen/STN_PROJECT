@@ -60,6 +60,41 @@ app.UseRouting();
 // Bắt buộc đặt UseSession() sau UseRouting() và trước MapControllerRoute()
 app.UseSession();
 
+// B1 (AC-07): Middleware đá văng tức thì phiên đang mở nếu Admin thu hồi / khóa / đổi vai trò tài khoản
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+    bool boQua = path.StartsWith("/Account/Login", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/Account/Logout", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/css", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/js", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/lib", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/favicon", StringComparison.OrdinalIgnoreCase);
+
+    if (!boQua)
+    {
+        var currentUser = SessionHelper.GetUser(context.Session);
+        if (currentUser != null && currentUser.MaNd > 0)
+        {
+            var api = context.RequestServices.GetRequiredService<ApiService>();
+            var (daKiemTra, hopLe, lyDo) = await api.KiemTraPhienAsync(currentUser.MaNd, currentUser.PhienBanPhien);
+            if (daKiemTra && !hopLe)
+            {
+                SessionHelper.Clear(context.Session);
+                context.Session.Clear();
+                await context.Session.CommitAsync();
+                string msg = string.IsNullOrWhiteSpace(lyDo)
+                    ? "Phiên đăng nhập của bạn đã bị thu hồi. Vui lòng liên hệ Quản trị hệ thống."
+                    : lyDo;
+                context.Response.Redirect($"/Account/Login?reason={Uri.EscapeDataString(msg)}");
+                return;
+            }
+        }
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapControllerRoute(

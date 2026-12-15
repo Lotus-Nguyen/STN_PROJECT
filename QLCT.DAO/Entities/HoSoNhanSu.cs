@@ -7,7 +7,7 @@ public partial class HoSoNhanSu
 {
     public int MaHs { get; set; }
 
-    public int MaNd { get; set; }
+    public int? MaNd { get; set; }
 
     public string MaNhanVien { get; set; } = null!;
 
@@ -41,7 +41,7 @@ public partial class HoSoNhanSu
 
     public DateTime NgayCapNhat { get; set; }
 
-    public virtual NguoiDung MaNdNavigation { get; set; } = null!;
+    public virtual NguoiDung? MaNdNavigation { get; set; }
 
     public virtual PhongBan? MaPhongBanNavigation { get; set; }
 }

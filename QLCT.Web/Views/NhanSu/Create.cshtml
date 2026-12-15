@@ -1,15 +1,15 @@
-@model QLCT.DTO.TaoHoSoNhanSuDTO
+@model QLCT.DTO.LapHoSoNhanSuDTO
 @using QLCT.DTO
 @{
-    ViewData["Title"] = "Tạo Hồ sơ Nhân sự & Cấp tài khoản";
+    ViewData["Title"] = "Lập Hồ sơ Nhân sự mới";
     var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
 }
 
 <div class="qlct-page-header d-flex justify-content-between align-items-center">
     <div>
-        <span class="qlct-header-tag"><i class="bi bi-person-badge-fill"></i> Tiếp nhận nhân sự mới</span>
-        <h3 class="fw-bold mb-1">Tạo Hồ sơ Nhân sự &amp; Cấp tài khoản</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">Lưu hồ sơ lý lịch chi tiết, sinh tài khoản hệ thống và tự động gửi email thông tin đăng nhập.</p>
+        <span class="qlct-header-tag"><i class="bi bi-person-badge-fill"></i> Tiếp nhận nhân sự mới (FR-03)</span>
+        <h3 class="fw-bold mb-1">Lập Hồ sơ Lý lịch Nhân sự theo Đơn vị</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Manager lưu hồ sơ lý lịch và phân đơn vị/cấp bậc; sau đó Quản trị hệ thống (Admin) sẽ cấp tài khoản đăng nhập (FR-02).</p>
     </div>
     <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Quay lại</a>
 </div>
@@ -22,9 +22,9 @@
 <form asp-action="Create" method="post">
     <div class="row g-4">
         <!-- Cột trái: Lý lịch nhân sự -->
-        <div class="col-lg-7">
+        <div class="col-lg-8">
             <div class="qlct-card p-4 h-100">
-                <h5 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-person-vcard text-warning me-2"></i>1. Thông tin lý lịch &amp; Công tác</h5>
+                <h5 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-person-vcard text-warning me-2"></i>Thông tin lý lịch &amp; Đơn vị công tác</h5>
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label class="form-label fw-semibold small">Mã nhân viên <small class="text-muted">(trống = tự sinh)</small></label>
@@ -64,7 +64,7 @@
                         <input asp-for="DiaChi" class="form-control" placeholder="Số nhà, đường, quận/huyện, TP..." />
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label fw-semibold small">Phòng ban</label>
+                        <label class="form-label fw-semibold small">Phòng ban / Đơn vị</label>
                         <select asp-for="MaPhongBan" class="form-select">
                             <option value="">-- Chọn phòng ban --</option>
                             @foreach (var pb in dsPhongBan)
@@ -91,8 +91,8 @@
                         <input asp-for="TrinhDoChuyenMon" class="form-control" placeholder="VD: Kỹ sư Xây dựng Dân dụng" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold small">Email cá nhân (tùy chọn)</label>
-                        <input asp-for="EmailCaNhan" type="email" class="form-control" placeholder="Mặc định giống email tài khoản" />
+                        <label class="form-label fw-semibold small">Email cá nhân / công ty</label>
+                        <input asp-for="EmailCaNhan" type="email" class="form-control" placeholder="nhanvien@congty.vn" />
                     </div>
                     <div class="col-12">
                         <label class="form-label fw-semibold small">Ghi chú hồ sơ</label>
@@ -102,43 +102,29 @@
             </div>
         </div>
 
-        <!-- Cột phải: Tài khoản & Email -->
-        <div class="col-lg-5">
+        <!-- Cột phải: Quy trình tách quyền FR-03 -> FR-02 -->
+        <div class="col-lg-4">
             <div class="qlct-card p-4">
-                <h5 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-key-fill text-primary me-2"></i>2. Tài khoản đăng nhập &amp; Email</h5>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small">Email nhận tài khoản <span class="text-danger">*</span></label>
-                    <input asp-for="Email" type="email" class="form-control" placeholder="nhanvien@congty.vn" required />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small">Tên đăng nhập (username) <span class="text-danger">*</span></label>
-                    <input asp-for="TenDangNhap" class="form-control" placeholder="VD: ks_minh" required />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small">Mật khẩu <small class="text-muted">(bỏ trống để hệ thống tự sinh ngẫu nhiên)</small></label>
-                    <input asp-for="MatKhau" type="text" class="form-control" placeholder="Tối thiểu 6 ký tự hoặc để trống" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small">Vai trò hệ thống</label>
-                    <select asp-for="MaVaiTro" class="form-select">
-                        <option value="5">User (Nhân viên / Thành viên dự án)</option>
-                        <option value="2">PhongThiCong (Kỹ sư / Ban chỉ huy)</option>
-                        <option value="3">PhongVatTu (Phòng Vật tư)</option>
-                    </select>
+                <h5 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-diagram-2-fill text-primary me-2"></i>Quy trình STN (FR-03 → FR-02)</h5>
+                <div class="small text-muted mb-3">
+                    <div class="mb-2">
+                        <span class="badge bg-warning text-dark me-1">Bước 1</span>
+                        <strong>Manager Nhân sự (hiện tại):</strong> Lập hồ sơ nhân sự gắn với đơn vị và cấp bậc. Hồ sơ được lưu với trạng thái <span class="fw-semibold text-dark">Chưa cấp tài khoản</span>.
+                    </div>
+                    <div>
+                        <span class="badge bg-dark me-1">Bước 2</span>
+                        <strong>Quản trị hệ thống (Admin):</strong> Truy cập mục <em>Tài khoản &amp; Phân quyền</em> để cấp <code>username</code>, mật khẩu và vai trò hệ thống (<code>User</code> / <code>Manager</code> / <code>Admin</code>).
+                    </div>
                 </div>
 
-                <div class="p-3 bg-light border mb-4" style="border-radius: var(--qlct-radius);">
-                    <div class="form-check">
-                        <input asp-for="GuiEmailThongBao" class="form-check-input" type="checkbox" />
-                        <label asp-for="GuiEmailThongBao" class="form-check-label fw-semibold small">
-                            Tự động gửi Email thông tin tài khoản (<code>username</code> &amp; <code>password</code>) ngay sau khi tạo
-                        </label>
-                    </div>
+                <div class="p-3 bg-light border mb-4 small" style="border-radius: var(--qlct-radius);">
+                    <i class="bi bi-shield-check text-success me-1"></i>
+                    Việc tách biệt thẩm quyền đảm bảo đúng chuẩn phân quyền <strong>AC-01</strong>: Manager không tự tạo tài khoản hoặc tự cấp vai trò hệ thống.
                 </div>
 
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-amber py-2">
-                        <i class="bi bi-check-circle-fill me-1"></i>Lưu Hồ sơ &amp; Cấp Tài khoản
+                        <i class="bi bi-check-circle-fill me-1"></i>Lưu Hồ sơ Nhân sự
                     </button>
                     <a asp-action="Index" class="btn btn-outline-secondary">Hủy bỏ</a>
                 </div>

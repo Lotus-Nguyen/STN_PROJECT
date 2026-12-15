@@ -22,7 +22,7 @@ namespace QLCT.DAO
             var query = _context.HoSoNhanSus
                 .Include(hs => hs.MaPhongBanNavigation)
                 .Include(hs => hs.MaNdNavigation)
-                    .ThenInclude(nd => nd.MaVaiTroNavigation)
+                    .ThenInclude(nd => nd!.MaVaiTroNavigation)
                 .AsQueryable();
 
             if (maPhongBan.HasValue)
@@ -33,8 +33,16 @@ namespace QLCT.DAO
             if (!string.IsNullOrWhiteSpace(trangThai))
             {
                 string tt = trangThai.Trim();
-                query = query.Where(hs =>
-                    hs.TrangThai == tt || hs.MaNdNavigation.TrangThai == tt);
+                if (tt == "Chưa cấp tài khoản")
+                {
+                    query = query.Where(hs => hs.MaNd == null);
+                }
+                else
+                {
+                    query = query.Where(hs =>
+                        hs.TrangThai == tt ||
+                        (hs.MaNdNavigation != null && hs.MaNdNavigation.TrangThai == tt));
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(tuKhoa))
@@ -45,11 +53,23 @@ namespace QLCT.DAO
                     hs.MaNhanVien.ToLower().Contains(kw) ||
                     (hs.SoDienThoai != null && hs.SoDienThoai.ToLower().Contains(kw)) ||
                     (hs.EmailCaNhan != null && hs.EmailCaNhan.ToLower().Contains(kw)) ||
-                    (hs.MaNdNavigation.Email != null && hs.MaNdNavigation.Email.ToLower().Contains(kw)) ||
-                    hs.MaNdNavigation.TenDangNhap.ToLower().Contains(kw));
+                    (hs.MaNdNavigation != null && hs.MaNdNavigation.Email != null && hs.MaNdNavigation.Email.ToLower().Contains(kw)) ||
+                    (hs.MaNdNavigation != null && hs.MaNdNavigation.TenDangNhap.ToLower().Contains(kw)));
             }
 
             return query
+                .OrderBy(hs => hs.MaHs)
+                .AsEnumerable()
+                .Select(MapToDTO)
+                .ToList();
+        }
+
+        // Lấy danh sách hồ sơ nhân sự do Manager lập nhưng chưa được Admin cấp tài khoản
+        public List<HoSoNhanSuDTO> LayDanhSachChuaCoTaiKhoan()
+        {
+            return _context.HoSoNhanSus
+                .Include(hs => hs.MaPhongBanNavigation)
+                .Where(hs => hs.MaNd == null && hs.TrangThai != "Đã nghỉ việc")
                 .OrderBy(hs => hs.MaHs)
                 .AsEnumerable()
                 .Select(MapToDTO)
@@ -61,7 +81,7 @@ namespace QLCT.DAO
             var entity = _context.HoSoNhanSus
                 .Include(hs => hs.MaPhongBanNavigation)
                 .Include(hs => hs.MaNdNavigation)
-                    .ThenInclude(nd => nd.MaVaiTroNavigation)
+                    .ThenInclude(nd => nd!.MaVaiTroNavigation)
                 .FirstOrDefault(hs => hs.MaHs == maHs);
 
             return entity == null ? null : MapToDTO(entity);
@@ -72,7 +92,7 @@ namespace QLCT.DAO
             var entity = _context.HoSoNhanSus
                 .Include(hs => hs.MaPhongBanNavigation)
                 .Include(hs => hs.MaNdNavigation)
-                    .ThenInclude(nd => nd.MaVaiTroNavigation)
+                    .ThenInclude(nd => nd!.MaVaiTroNavigation)
                 .FirstOrDefault(hs => hs.MaNd == maNd);
 
             return entity == null ? null : MapToDTO(entity);
@@ -90,6 +110,23 @@ namespace QLCT.DAO
             string cccd = soCccd.Trim();
             return _context.HoSoNhanSus.Any(hs =>
                 hs.SoCccd == cccd && (!boQuaMaHs.HasValue || hs.MaHs != boQuaMaHs.Value));
+        }
+
+        // B4: Tìm hồ sơ nhân sự trùng Email (ở email cá nhân hoặc email tài khoản gắn kèm) để yêu cầu đối chiếu
+        public HoSoNhanSuDTO? TimHoSoTheoEmail(string email, int? boQuaMaHs = null)
+        {
+            if (string.IsNullOrWhiteSpace(email)) return null;
+            string e = email.Trim().ToLower();
+            var entity = _context.HoSoNhanSus
+                .Include(hs => hs.MaPhongBanNavigation)
+                .Include(hs => hs.MaNdNavigation)
+                    .ThenInclude(nd => nd!.MaVaiTroNavigation)
+                .FirstOrDefault(hs =>
+                    (!boQuaMaHs.HasValue || hs.MaHs != boQuaMaHs.Value) &&
+                    ((hs.EmailCaNhan != null && hs.EmailCaNhan.ToLower() == e) ||
+                     (hs.MaNdNavigation != null && hs.MaNdNavigation.Email != null && hs.MaNdNavigation.Email.ToLower() == e)));
+
+            return entity == null ? null : MapToDTO(entity);
         }
 
         public string SinhMaNhanVienTuDong()
@@ -117,7 +154,42 @@ namespace QLCT.DAO
                     .FirstOrDefault();
         }
 
-        // Tạo đồng thời nguoi_dung + ho_so_nhan_su trong 1 Transaction
+        // FR-03: Manager chỉ lập hồ sơ lý lịch nhân sự (ma_nd = NULL, chờ Admin cấp tài khoản)
+        public HoSoNhanSuDTO LapHoSoChiLyLich(LapHoSoNhanSuDTO dto)
+        {
+            var now = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            string maNv = string.IsNullOrWhiteSpace(dto.MaNhanVien)
+                ? SinhMaNhanVienTuDong()
+                : dto.MaNhanVien.Trim().ToUpper();
+
+            var hs = new HoSoNhanSu
+            {
+                MaNd = null,
+                MaNhanVien = maNv,
+                HoTen = dto.HoTen.Trim(),
+                NgaySinh = dto.NgaySinh,
+                GioiTinh = string.IsNullOrWhiteSpace(dto.GioiTinh) ? null : dto.GioiTinh.Trim(),
+                SoCccd = string.IsNullOrWhiteSpace(dto.SoCccd) ? null : dto.SoCccd.Trim(),
+                SoDienThoai = string.IsNullOrWhiteSpace(dto.SoDienThoai) ? null : dto.SoDienThoai.Trim(),
+                EmailCaNhan = string.IsNullOrWhiteSpace(dto.EmailCaNhan) ? null : dto.EmailCaNhan.Trim(),
+                DiaChi = string.IsNullOrWhiteSpace(dto.DiaChi) ? null : dto.DiaChi.Trim(),
+                MaPhongBan = dto.MaPhongBan,
+                CapBac = string.IsNullOrWhiteSpace(dto.CapBac) ? "Nhân viên" : dto.CapBac.Trim(),
+                ChucDanh = string.IsNullOrWhiteSpace(dto.ChucDanh) ? "Nhân viên" : dto.ChucDanh.Trim(),
+                TrinhDoChuyenMon = string.IsNullOrWhiteSpace(dto.TrinhDoChuyenMon) ? null : dto.TrinhDoChuyenMon.Trim(),
+                NgayVaoLam = dto.NgayVaoLam ?? DateOnly.FromDateTime(DateTime.Now),
+                TrangThai = "Đang làm việc",
+                GhiChu = string.IsNullOrWhiteSpace(dto.GhiChu) ? null : dto.GhiChu.Trim(),
+                NgayCapNhat = now
+            };
+
+            _context.HoSoNhanSus.Add(hs);
+            _context.SaveChanges();
+
+            return LayTheoMaHs(hs.MaHs)!;
+        }
+
+        // Tạo đồng thời nguoi_dung + ho_so_nhan_su trong 1 Transaction (chỉ Admin)
         public HoSoNhanSuDTO TaoHoSoVaTaiKhoan(TaoHoSoNhanSuDTO dto, string plainPassword)
         {
             using var tx = _context.Database.BeginTransaction();
@@ -195,11 +267,14 @@ namespace QLCT.DAO
             hs.GhiChu = string.IsNullOrWhiteSpace(dto.GhiChu) ? null : dto.GhiChu.Trim();
             hs.NgayCapNhat = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
-            // Đồng bộ họ tên & vai trò (nếu có truyền) sang nguoi_dung
-            hs.MaNdNavigation.HoTen = hs.HoTen;
-            if (dto.MaVaiTro.HasValue && dto.MaVaiTro.Value > 0)
+            // Đồng bộ họ tên & vai trò (nếu nhân sự đã có tài khoản) sang nguoi_dung
+            if (hs.MaNdNavigation != null)
             {
-                hs.MaNdNavigation.MaVaiTro = dto.MaVaiTro.Value;
+                hs.MaNdNavigation.HoTen = hs.HoTen;
+                if (dto.MaVaiTro.HasValue && dto.MaVaiTro.Value > 0)
+                {
+                    hs.MaNdNavigation.MaVaiTro = dto.MaVaiTro.Value;
+                }
             }
 
             _context.SaveChanges();
@@ -217,7 +292,11 @@ namespace QLCT.DAO
 
             hs.TrangThai = trangThaiHoSo;
             hs.NgayCapNhat = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
-            hs.MaNdNavigation.TrangThai = trangThaiTaiKhoan;
+            if (hs.MaNdNavigation != null)
+            {
+                hs.MaNdNavigation.TrangThai = trangThaiTaiKhoan;
+                hs.MaNdNavigation.PhienBanPhien += 1;
+            }
 
             _context.SaveChanges();
             return LayTheoMaHs(maHs);
@@ -250,8 +329,8 @@ namespace QLCT.DAO
                 TenDangNhap = hs.MaNdNavigation?.TenDangNhap ?? string.Empty,
                 Email = hs.MaNdNavigation?.Email,
                 MaVaiTro = hs.MaNdNavigation?.MaVaiTro ?? 0,
-                TenVaiTro = hs.MaNdNavigation?.MaVaiTroNavigation?.TenVaiTro ?? string.Empty,
-                TrangThaiTaiKhoan = hs.MaNdNavigation?.TrangThai ?? "Hoạt động",
+                TenVaiTro = hs.MaNdNavigation?.MaVaiTroNavigation?.TenVaiTro ?? "Chưa cấp",
+                TrangThaiTaiKhoan = hs.MaNdNavigation?.TrangThai ?? "Chưa cấp tài khoản",
                 LanDangNhapCuoi = hs.MaNdNavigation?.LanDangNhapCuoi
             };
         }

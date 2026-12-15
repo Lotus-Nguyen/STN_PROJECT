@@ -7,13 +7,76 @@
 
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
-        <span class="qlct-header-tag"><i class="bi bi-shield-lock-fill"></i> Quản trị quyền hạn</span>
-        <h3 class="fw-bold mb-1">Quản lý Tài khoản &amp; Quyền Manager</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">Tạo tài khoản Manager mới, cấp/thu hồi quyền Manager và kiểm soát trạng thái truy cập.</p>
+        <span class="qlct-header-tag"><i class="bi bi-shield-lock-fill"></i> Quản trị quyền hạn (FR-02)</span>
+        <h3 class="fw-bold mb-1">Quản lý Tài khoản &amp; Phân quyền Hệ thống</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Cấp tài khoản đăng nhập cho hồ sơ nhân sự do Manager lập, quản lý quyền Manager và khóa/thu hồi tài khoản.</p>
     </div>
     <button type="button" class="btn btn-amber px-4" data-bs-toggle="modal" data-bs-target="#modalTaoManager">
         <i class="bi bi-person-plus-fill me-1"></i>Tạo tài khoản Manager mới
     </button>
+</div>
+
+<!-- FR-02: Hồ sơ nhân sự do Manager lập, đang chờ Admin cấp tài khoản -->
+<div class="qlct-card overflow-hidden mb-4">
+    <div class="p-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 bg-white">
+        <div>
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-person-badge-fill text-warning me-2"></i>Hồ sơ nhân sự chờ Admin cấp tài khoản (FR-02)
+                <span class="badge bg-warning text-dark ms-1">@Model.DanhSachHoSoChuaCoTaiKhoan.Count</span>
+            </h6>
+            <div class="small text-muted">Luồng chuẩn STN: Manager lập hồ sơ lý lịch (FR-03) → Admin kiểm tra và cấp tài khoản đăng nhập + vai trò hệ thống tại đây.</div>
+        </div>
+    </div>
+    @if (Model.DanhSachHoSoChuaCoTaiKhoan.Count == 0)
+    {
+        <div class="p-3 text-muted small">
+            <i class="bi bi-check-circle text-success me-1"></i>Hiện không có hồ sơ nhân sự nào đang chờ cấp tài khoản. Khi Manager tạo hồ sơ mới ở mục <strong>Hồ sơ Nhân sự</strong>, hồ sơ sẽ xuất hiện ngay tại đây.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover qlct-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã NV</th>
+                        <th>Họ tên &amp; Email cá nhân</th>
+                        <th>Phòng ban / Cấp bậc</th>
+                        <th>Ngày vào làm</th>
+                        <th class="text-end">Cấp tài khoản</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var hs in Model.DanhSachHoSoChuaCoTaiKhoan)
+                    {
+                        <tr>
+                            <td class="fw-bold">@hs.MaNhanVien</td>
+                            <td>
+                                <div class="fw-semibold">@hs.HoTen</div>
+                                <div class="small text-muted">@(hs.EmailCaNhan ?? "Chưa nhập email cá nhân") @(string.IsNullOrEmpty(hs.SoDienThoai) ? "" : $"· {hs.SoDienThoai}")</div>
+                            </td>
+                            <td>
+                                <div class="small fw-semibold">@(hs.TenPhongBan ?? "Chưa phân phòng")</div>
+                                <div class="small text-muted">@hs.CapBac · @hs.ChucDanh</div>
+                            </td>
+                            <td class="small text-muted">@(hs.NgayVaoLam?.ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-amber btn-sm px-3"
+                                        data-bs-toggle="modal" data-bs-target="#modalCapTaiKhoan"
+                                        data-mahs="@hs.MaHs"
+                                        data-manv="@hs.MaNhanVien"
+                                        data-hoten="@hs.HoTen"
+                                        data-email="@(hs.EmailCaNhan ?? "")"
+                                        data-phongban="@(hs.TenPhongBan ?? "Chưa phân phòng")">
+                                    <i class="bi bi-key-fill me-1"></i>Cấp tài khoản
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </div>
 
 <div class="qlct-card overflow-hidden">
@@ -102,6 +165,66 @@
     </div>
 </div>
 
+<!-- Modal FR-02: Admin cấp tài khoản cho Hồ sơ nhân sự đã lập -->
+<div class="modal fade" id="modalCapTaiKhoan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header text-white" style="background: var(--qlct-ink);">
+                <h5 class="modal-title fw-bold"><i class="bi bi-key-fill me-2" style="color: var(--qlct-signal);"></i>Cấp tài khoản từ Hồ sơ nhân sự (FR-02)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="CapTaiKhoanTuHoSo" method="post">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="MaHs" id="ctkMaHs" />
+                    <div class="p-3 bg-light border mb-3" style="border-radius: var(--qlct-radius);">
+                        <div class="small text-muted">Nhân sự được cấp tài khoản</div>
+                        <div class="fw-bold" id="ctkHoTen">—</div>
+                        <div class="small text-muted" id="ctkPhongBan">—</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Tên đăng nhập (username) <span class="text-danger">*</span></label>
+                        <input name="TenDangNhap" id="ctkUsername" class="form-control" placeholder="VD: user_an, ks_minh..." required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Email nhận tài khoản <span class="text-danger">*</span></label>
+                        <input name="Email" id="ctkEmail" type="email" class="form-control" placeholder="nhanvien@congty.vn" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Mật khẩu <small class="text-muted">(để trống hệ thống tự sinh ngẫu nhiên)</small></label>
+                        <input name="MatKhau" type="text" class="form-control" placeholder="Tối thiểu 6 ký tự hoặc để trống" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Vai trò hệ thống (Chuẩn 3 vai trò Đợt 1)</label>
+                        <select name="MaVaiTro" class="form-select">
+                            <option value="5" selected>User — Người dùng nội bộ</option>
+                            <option value="4">Manager — Manager Nhân sự</option>
+                            <option value="1">Admin — Quản trị hệ thống</option>
+                        </select>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="GuiEmailThongBao" value="true" id="chkMailCapTk" checked />
+                        <input type="hidden" name="GuiEmailThongBao" value="false" />
+                        <label class="form-check-label small fw-semibold" for="chkMailCapTk">
+                            Tự động gửi Email thông tin tài khoản (username &amp; mật khẩu)
+                        </label>
+                    </div>
+                    <div class="form-check p-2 ps-4 bg-light border" style="border-radius: var(--qlct-radius);">
+                        <input class="form-check-input" type="checkbox" name="XacNhanDoiChieuEmail" value="true" id="chkDoiChieuCapTk" />
+                        <input type="hidden" name="XacNhanDoiChieuEmail" value="false" />
+                        <label class="form-check-label small text-muted" for="chkDoiChieuCapTk">
+                            <strong>Đối chiếu trùng Email (B4):</strong> Nếu email đã thuộc về cùng nhân sự, xác nhận cấp/cập nhật vai trò ngay trên tài khoản cũ (không tạo tài khoản trùng).
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-amber px-4"><i class="bi bi-check-lg me-1"></i>Xác nhận cấp tài khoản</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Tạo tài khoản Manager mới -->
 <div class="modal fade" id="modalTaoManager" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -165,6 +288,15 @@
                                 </label>
                             </div>
                         </div>
+                        <div class="col-12">
+                            <div class="form-check p-2 ps-4 bg-light border" style="border-radius: var(--qlct-radius);">
+                                <input class="form-check-input" type="checkbox" name="XacNhanDoiChieuEmail" value="true" id="chkDoiChieuMgr" />
+                                <input type="hidden" name="XacNhanDoiChieuEmail" value="false" />
+                                <label class="form-check-label small text-muted" for="chkDoiChieuMgr">
+                                    <strong>Đối chiếu trùng Email (B4):</strong> Nếu email đã có tài khoản của cùng nhân sự này, nâng cấp quyền Manager trên tài khoản hiện có thay vì tạo trùng.
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
@@ -222,6 +354,18 @@
                 document.getElementById('ttUserId').value = btn.getAttribute('data-userid');
                 document.getElementById('ttUserName').textContent = btn.getAttribute('data-username');
                 document.getElementById('ttStatusSelect').value = btn.getAttribute('data-status');
+            });
+        }
+
+        const modalCtk = document.getElementById('modalCapTaiKhoan');
+        if (modalCtk) {
+            modalCtk.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('ctkMaHs').value = btn.getAttribute('data-mahs');
+                document.getElementById('ctkHoTen').textContent = btn.getAttribute('data-hoten') + ' (' + btn.getAttribute('data-manv') + ')';
+                document.getElementById('ctkPhongBan').textContent = 'Phòng ban: ' + btn.getAttribute('data-phongban');
+                document.getElementById('ctkEmail').value = btn.getAttribute('data-email') || '';
+                document.getElementById('ctkUsername').value = '';
             });
         }
     </script>

@@ -57,7 +57,7 @@ namespace QLCT.Web.Controllers
             return View(nsTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>());
         }
 
-        // 2. Tạo hồ sơ nhân sự & cấp tài khoản (tự động gửi email)
+        // 2. FR-03: Manager chỉ lập hồ sơ lý lịch nhân sự (Admin sẽ cấp tài khoản sau ở FR-02)
         [HttpGet]
         public async Task<IActionResult> Create()
         {
@@ -67,24 +67,22 @@ namespace QLCT.Web.Controllers
             var pbRes = await _api.GetAsync<List<PhongBanDTO>>("api/PhongBan");
             ViewBag.DanhSachPhongBan = pbRes.DuLieu ?? new List<PhongBanDTO>();
 
-            return View(new TaoHoSoNhanSuDTO
+            return View(new LapHoSoNhanSuDTO
             {
-                MaVaiTro = 5, // Mặc định User
                 CapBac = "Nhân viên",
                 ChucDanh = "Kỹ sư hiện trường",
-                NgayVaoLam = DateOnly.FromDateTime(DateTime.Today),
-                GuiEmailThongBao = true
+                NgayVaoLam = DateOnly.FromDateTime(DateTime.Today)
             });
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create(TaoHoSoNhanSuDTO dto)
+        public async Task<IActionResult> Create(LapHoSoNhanSuDTO dto)
         {
             var (user, redirect) = KiemTraQuyenManager();
             if (redirect != null || user == null) return redirect!;
 
             dto.NguoiTaoId = user.MaNd;
-            var res = await _api.PostWithEmailStatusAsync("api/NhanSu", dto);
+            var res = await _api.PostDataAsync<HoSoNhanSuDTO>("api/NhanSu/ho-so", dto);
 
             if (!res.ThanhCong)
             {
@@ -95,9 +93,6 @@ namespace QLCT.Web.Controllers
             }
 
             TempData["Success"] = res.ThongBao;
-            if (!string.IsNullOrWhiteSpace(res.ThongBaoEmail))
-                TempData["Info"] = $"Trạng thái gửi Email: {res.ThongBaoEmail}";
-
             return RedirectToAction(nameof(Index));
         }
 
@@ -140,12 +135,18 @@ namespace QLCT.Web.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // 4. Thu hồi tài khoản nhân sự
+        // 4. Thu hồi tài khoản nhân sự (FR-02: Chỉ Admin có thẩm quyền)
         [HttpPost]
         public async Task<IActionResult> ThuHoiTaiKhoan(int id, string? lyDo)
         {
             var (user, redirect) = KiemTraQuyenManager();
             if (redirect != null || user == null) return redirect!;
+
+            if (!SessionHelper.IsAdmin(user))
+            {
+                TempData["Error"] = "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền thu hồi tài khoản đăng nhập (FR-02).";
+                return RedirectToAction(nameof(Index));
+            }
 
             var res = await _api.PutAsync($"api/NhanSu/{id}/thu-hoi-tai-khoan", new CapNhatTrangThaiTaiKhoanDTO
             {
@@ -157,12 +158,18 @@ namespace QLCT.Web.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // 5. Kích hoạt lại tài khoản nhân sự
+        // 5. Kích hoạt lại tài khoản nhân sự (FR-02: Chỉ Admin có thẩm quyền)
         [HttpPost]
         public async Task<IActionResult> KichHoatTaiKhoan(int id, string? lyDo)
         {
             var (user, redirect) = KiemTraQuyenManager();
             if (redirect != null || user == null) return redirect!;
+
+            if (!SessionHelper.IsAdmin(user))
+            {
+                TempData["Error"] = "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền kích hoạt lại tài khoản đăng nhập (FR-02).";
+                return RedirectToAction(nameof(Index));
+            }
 
             var res = await _api.PutAsync($"api/NhanSu/{id}/kich-hoat-tai-khoan", new CapNhatTrangThaiTaiKhoanDTO
             {

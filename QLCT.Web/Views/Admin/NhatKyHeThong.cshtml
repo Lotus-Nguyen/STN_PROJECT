@@ -20,7 +20,7 @@
             <label class="form-label small fw-semibold text-muted mb-1">Lọc theo hành động</label>
             <select name="hanhDong" class="form-select form-select-sm">
                 <option value="">-- Tất cả hành động --</option>
-                @foreach (var actionCode in new[] { "DANG_NHAP", "TAO_TAI_KHOAN_MANAGER", "CAP_QUYEN_MANAGER", "THU_HOI_QUYEN_MANAGER", "KHOA_TAI_KHOAN", "MO_KHOA_TAI_KHOAN", "THU_HOI_TAI_KHOAN", "KICH_HOAT_TAI_KHOAN", "TAO_PHONG_BAN", "CAP_NHAT_PHONG_BAN", "XOA_PHONG_BAN", "TAO_NHAN_SU", "CAP_NHAT_NHAN_SU", "KHOI_TAO_DU_AN", "PHAN_CONG_DU_AN", "CAP_NHAT_PHAN_CONG", "CAP_LAI_PHAN_CONG", "THU_HOI_PHAN_CONG" })
+                @foreach (var actionCode in new[] { "DANG_NHAP", "CAP_TAI_KHOAN_USER", "DOI_CHIEU_EMAIL_CAP_QUYEN", "TAO_TAI_KHOAN_MANAGER", "CAP_QUYEN_MANAGER", "THU_HOI_QUYEN_MANAGER", "KHOA_TAI_KHOAN", "MO_KHOA_TAI_KHOAN", "THU_HOI_TAI_KHOAN", "KICH_HOAT_TAI_KHOAN", "TAO_PHONG_BAN", "CAP_NHAT_PHONG_BAN", "XOA_PHONG_BAN", "LAP_HO_SO_NHAN_SU", "TAO_NHAN_SU", "CAP_NHAT_NHAN_SU", "KHOI_TAO_DU_AN", "PHAN_CONG_DU_AN", "CAP_NHAT_PHAN_CONG", "CAP_LAI_PHAN_CONG", "THU_HOI_PHAN_CONG", "GUI_LAI_EMAIL" })
                 {
                     <option value="@actionCode" selected="@(hanhDong == actionCode)">@actionCode</option>
                 }
