@@ -13,13 +13,11 @@
     <div>
         <span class="qlct-header-tag">
             <i class="bi bi-patch-check-fill"></i>
-            Phần 3 — @(xemToanCongTy ? "Phạm vi Toàn công ty" : $"Phạm vi {currentUser?.TenPhongBan ?? "Phòng ban"}")
+            Thẩm quyền Giám đốc — Phạm vi Toàn công ty
         </span>
-        <h3 class="fw-bold mb-1">Phê duyệt Hồ sơ tự khai &amp; CV Nhân sự</h3>
+        <h3 class="fw-bold mb-1">Phê duyệt Hồ sơ Nhân sự Trình duyệt</h3>
         <p class="mb-0 small" style="color: #CBD5E1;">
-            @(laGiamDoc
-                ? "Giám đốc xem hồ sơ tự khai, tải CV và phê duyệt / từ chối hồ sơ của Manager và Nhân viên trên toàn bộ 5 phòng ban."
-                : "Trưởng phòng kiểm tra hồ sơ tự khai, tải CV và phê duyệt / từ chối hồ sơ của Nhân viên trong phạm vi phòng ban được giao.")
+            Giám đốc kiểm tra lý lịch, vị trí việc làm, vai trò đề xuất và phê duyệt hoặc từ chối hồ sơ do Phòng Tổ chức – Hành chính trình lên.
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -35,8 +33,8 @@
                 <i class="bi bi-key-fill me-1"></i>Theo dõi Trình duyệt &amp; Cấp TK
             </a>
         }
-        <a asp-action="Index" class="btn btn-outline-light px-3">
-            <i class="bi bi-arrow-left me-1"></i>Danh sách Nhân sự
+        <a asp-controller="Home" asp-action="Dashboard" class="btn btn-outline-light px-3">
+            <i class="bi bi-arrow-left me-1"></i>Về Tổng quan
         </a>
     </div>
 </div>

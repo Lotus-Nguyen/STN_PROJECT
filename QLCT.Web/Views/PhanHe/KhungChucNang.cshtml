@@ -1,0 +1,60 @@
+@model QLCT.Web.Models.PhanHeFrameViewModel
+@{
+    ViewData["Title"] = Model.MenuTitle;
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi @Model.Icon"></i> @Model.ModuleTag</span>
+        <h3 class="fw-bold mb-1">@Model.MenuTitle</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">@Model.Description</p>
+    </div>
+    <div class="flex-shrink-0">
+        <span class="badge bg-warning text-dark px-3 py-2 fw-semibold">
+            <i class="bi bi-tools me-1"></i>Khung giao diện — Chờ triển khai chức năng
+        </span>
+    </div>
+</div>
+
+<div class="qlct-card p-4 p-md-5 mx-auto" style="max-width: 820px;">
+    <div class="d-flex align-items-start gap-3 mb-4">
+        <span class="qlct-stat-icon icon-cobalt flex-shrink-0">
+            <i class="bi @Model.Icon"></i>
+        </span>
+        <div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-2 font-mono-tech">
+                ROLE: @Model.RoleKey · @Model.DepartmentName (@Model.RoleLabel)
+            </span>
+            <h4 class="fw-bold mb-1">Chức năng này chưa cài đặt nghiệp vụ chi tiết ở giai đoạn hiện tại</h4>
+            <p class="text-muted mb-0">
+                Giai đoạn hiện tại tập trung hoàn thiện <strong>Lập hồ sơ nhân sự, Giám đốc kiểm duyệt, Cấp tài khoản + Gửi Email</strong> và <strong>phân tách màn hình &amp; thanh menu riêng cho từng Role</strong>. Các nghiệp vụ chuyên môn chi tiết của phân hệ này sẽ được triển khai ở giai đoạn tiếp theo.
+            </p>
+        </div>
+    </div>
+
+    <div class="alert alert-info small mb-4">
+        <i class="bi bi-shield-check me-1"></i>
+        <strong>Xác nhận phân quyền Role:</strong> @Model.DifferenceNote
+    </div>
+
+    @if (Model.PlannedCapabilities.Count > 0)
+    {
+        <div class="bg-light rounded border p-3 mb-4">
+            <div class="fw-bold small text-uppercase text-muted mb-2">
+                <i class="bi bi-list-check me-1"></i>Phạm vi chức năng dự kiến cho vai trò này (giai đoạn sau):
+            </div>
+            <ul class="mb-0 small">
+                @foreach (var cap in Model.PlannedCapabilities)
+                {
+                    <li class="mb-1">@cap</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Home" asp-action="Dashboard" class="btn btn-navy px-4">
+            <i class="bi bi-arrow-left me-1"></i>Quay về Trang chủ (@Model.RoleLabel)
+        </a>
+    </div>
+</div>

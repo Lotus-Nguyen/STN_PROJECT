@@ -21,8 +21,8 @@ namespace QLCT.Web.Services
 
     /// <summary>
     /// Phần 4 (V3) — Menu Engine tập trung cho 12 vai trò độc lập theo (Vai trò + Phòng ban):
-    /// Đảm bảo mỗi vai trò chỉ thấy ĐÚNG các menu thuộc thẩm quyền, tuyệt đối không hiển thị dư,
-    /// và trong cùng 1 phòng ban thì menu của Trưởng phòng khác hoàn toàn menu của Nhân viên.
+    ///   - Đã cài đặt đầy đủ chức năng: System Admin, Giám đốc (Tạo TP TC–HC, Duyệt hồ sơ, Phòng ban), Phòng TC–HC (Lập hồ sơ trình duyệt, Danh sách nhân sự, Cấp TK & Gửi Email).
+    ///   - 4 phòng ban chuyên môn (PDT, PTC, PVT, PKT) & các mục giám sát: chỉ hiển thị đúng thanh menu & khung màn hình theo từng vai trò (Trưởng phòng != Nhân viên), trỏ tới PhanHeController kèm chặn cứng HTTP 403.
     /// </summary>
     public static class RoleMenuService
     {
@@ -88,8 +88,8 @@ namespace QLCT.Web.Services
                     new() { Label = "Tổng quan", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
                     new() { Label = "Tạo TP TC–HC", Icon = "bi-person-badge-fill", Controller = "NhanSu", Action = "TaoTruongPhongTchc" },
                     new() { Label = "Duyệt hồ sơ", Icon = "bi-patch-check-fill", Controller = "NhanSu", Action = "DuyetHoSo" },
-                    new() { Label = "Công trình", Icon = "bi-buildings-fill", Controller = "CongTrinh", Action = "Index" },
-                    new() { Label = "Phòng ban", Icon = "bi-diagram-3-fill", Controller = "PhongBan", Action = "Index" }
+                    new() { Label = "Phòng ban", Icon = "bi-diagram-3-fill", Controller = "PhongBan", Action = "Index" },
+                    new() { Label = "Công trình", Icon = "bi-buildings-fill", Controller = "PhanHe", Action = "GiamSatCongTrinh" }
                 },
 
                 "TP_TCHC" => new List<NavMenuEntry>
@@ -103,80 +103,63 @@ namespace QLCT.Web.Services
                 {
                     new() { Label = "Tổng quan Hành chính", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
                     new() { Label = "Cấp TK & Gửi Email", Icon = "bi-key-fill", Controller = "NhanSu", Action = "TrinhDuyetHoSo", QueryString = "trangThaiDuyet=%C4%90%C3%A3+duy%E1%BB%87t+-+Ch%E1%BB%9D+c%E1%BA%A5p+TK" },
-                    new() { Label = "Theo dõi NS Công trình", Icon = "bi-person-lines-fill", Controller = "NhanSu", Action = "TheoDoiCongTrinh" }
+                    new() { Label = "Theo dõi NS Công trình", Icon = "bi-person-lines-fill", Controller = "PhanHe", Action = "TheoDoiNhanSuCongTrinh" }
                 },
 
                 "TP_DAUTHAU" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan Đấu thầu", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Quản lý & Đóng gói thầu", Icon = "bi-briefcase-fill", Controller = "DauThau", Action = "Index" }
+                    new() { Label = "Quản lý & Đóng gói thầu", Icon = "bi-briefcase-fill", Controller = "PhanHe", Action = "QuanLyDongGoiThau" }
                 },
 
                 "NV_DAUTHAU" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan công việc", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Soạn thảo gói thầu", Icon = "bi-file-earmark-text-fill", Controller = "DauThau", Action = "Index" }
+                    new() { Label = "Soạn thảo gói thầu", Icon = "bi-file-earmark-text-fill", Controller = "PhanHe", Action = "SoanThaoGoiThau" }
                 },
 
                 "TP_THICONG" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan Thi công", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Công trình trúng thầu", Icon = "bi-kanban-fill", Controller = "CongTrinh", Action = "Index" },
-                    new() { Label = "Phân công nhân sự", Icon = "bi-person-check-fill", Controller = "PhanCong", Action = "Index" },
-                    new()
-                    {
-                        Label = "Nhật ký & Vật tư", Icon = "bi-clipboard-data", Controller = "NhatKy", Action = "Index",
-                        Children = new List<NavMenuEntry>
-                        {
-                            new() { Label = "Tổng hợp Nhật ký thi công", Icon = "bi-journal-check text-primary", Controller = "NhatKy", Action = "Index" },
-                            new() { Label = "Tổng hợp Phiếu vật tư", Icon = "bi-box-seam text-success", Controller = "VatTu", Action = "Index" }
-                        }
-                    }
+                    new() { Label = "Công trình trúng thầu", Icon = "bi-kanban-fill", Controller = "PhanHe", Action = "CongTrinhTrungThau" },
+                    new() { Label = "Phân công nhân sự", Icon = "bi-person-check-fill", Controller = "PhanHe", Action = "PhanCongNhanSu" },
+                    new() { Label = "Nhật ký & Vật tư", Icon = "bi-clipboard-data", Controller = "PhanHe", Action = "GiamSatThiCong" }
                 },
 
                 "NV_THICONG" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan Công việc", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Công trình của tôi", Icon = "bi-easel2-fill", Controller = "DuAnCuaToi", Action = "Index" },
-                    new() { Label = "Ghi nhật ký", Icon = "bi-journal-plus", Controller = "NhatKy", Action = "Index" },
-                    new() { Label = "Lập phiếu vật tư", Icon = "bi-box-seam-fill", Controller = "VatTu", Action = "Index" }
+                    new() { Label = "Công trình của tôi", Icon = "bi-easel2-fill", Controller = "PhanHe", Action = "CongTrinhCuaToi" },
+                    new() { Label = "Ghi nhật ký", Icon = "bi-journal-plus", Controller = "PhanHe", Action = "GhiNhatKyThiCong" },
+                    new() { Label = "Lập phiếu vật tư", Icon = "bi-box-seam-fill", Controller = "PhanHe", Action = "LapPhieuVatTu" }
                 },
 
                 "TP_VATTU" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan Vật tư", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Duyệt phiếu vật tư", Icon = "bi-check2-square", Controller = "VatTu", Action = "Index", QueryString = "trangThai=Ch%E1%BB%9D+duy%E1%BB%87t" },
-                    new() { Label = "Tổng hợp vật tư", Icon = "bi-boxes", Controller = "VatTu", Action = "Index" }
+                    new() { Label = "Duyệt phiếu vật tư", Icon = "bi-check2-square", Controller = "PhanHe", Action = "DuyetPhieuVatTu" },
+                    new() { Label = "Tổng hợp vật tư", Icon = "bi-boxes", Controller = "PhanHe", Action = "TongHopVatTu" }
                 },
 
                 "NV_VATTU" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan Tiếp nhận", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Tiếp nhận phiếu vật tư", Icon = "bi-clipboard-check-fill", Controller = "VatTu", Action = "Index" }
+                    new() { Label = "Tiếp nhận phiếu vật tư", Icon = "bi-clipboard-check-fill", Controller = "PhanHe", Action = "TiepNhanPhieuVatTu" }
                 },
 
                 "TP_KETOAN" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan Kế toán", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Duyệt tài chính", Icon = "bi-cash-coin", Controller = "VatTu", Action = "Index", QueryString = "trangThai=Ch%E1%BB%9D+K%E1%BA%BF+to%C3%A1n+duy%E1%BB%87t" },
-                    new()
-                    {
-                        Label = "Đối soát tổng hợp", Icon = "bi-file-earmark-spreadsheet-fill", Controller = "CongTrinh", Action = "Index",
-                        Children = new List<NavMenuEntry>
-                        {
-                            new() { Label = "Đối soát Công trình", Icon = "bi-building-check text-primary", Controller = "CongTrinh", Action = "Index" },
-                            new() { Label = "Đối soát Phiếu vật tư", Icon = "bi-receipt-cutoff text-success", Controller = "VatTu", Action = "Index" },
-                            new() { Label = "Đối soát Nhật ký thi công", Icon = "bi-journal-text text-dark", Controller = "NhatKy", Action = "Index" }
-                        }
-                    }
+                    new() { Label = "Duyệt tài chính", Icon = "bi-cash-coin", Controller = "PhanHe", Action = "DuyetTaiChinh" },
+                    new() { Label = "Đối soát tổng hợp", Icon = "bi-file-earmark-spreadsheet-fill", Controller = "PhanHe", Action = "DoiSoatTongHop" }
                 },
 
                 "NV_KETOAN" => new List<NavMenuEntry>
                 {
                     new() { Label = "Tổng quan Đối soát", Icon = "bi-speedometer2", Controller = "Home", Action = "Dashboard" },
-                    new() { Label = "Tra cứu Công trình", Icon = "bi-folder2-open", Controller = "CongTrinh", Action = "Index" },
-                    new() { Label = "Tra cứu Nhật ký", Icon = "bi-journal-text", Controller = "NhatKy", Action = "Index" },
-                    new() { Label = "Tra cứu Phiếu vật tư", Icon = "bi-receipt", Controller = "VatTu", Action = "Index" }
+                    new() { Label = "Tra cứu Công trình", Icon = "bi-folder2-open", Controller = "PhanHe", Action = "TraCuuCongTrinh" },
+                    new() { Label = "Tra cứu Nhật ký", Icon = "bi-journal-text", Controller = "PhanHe", Action = "TraCuuNhatKy" },
+                    new() { Label = "Tra cứu Phiếu vật tư", Icon = "bi-receipt", Controller = "PhanHe", Action = "TraCuuPhieuVatTu" }
                 },
 
                 _ => new List<NavMenuEntry>
@@ -190,29 +173,10 @@ namespace QLCT.Web.Services
         public static bool IsMenuActive(NavMenuEntry item, string currentController, string currentAction, string? currentQuery)
         {
             if (item.IsDropdown)
-            {
                 return item.Children.Any(c => IsMenuActive(c, currentController, currentAction, currentQuery));
-            }
 
-            if (!string.Equals(item.Controller, currentController, StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            if (!string.Equals(item.Action, currentAction, StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            if (!string.IsNullOrWhiteSpace(item.QueryString))
-                return !string.IsNullOrWhiteSpace(currentQuery) && currentQuery.Contains("trangThai", StringComparison.OrdinalIgnoreCase);
-
-            // Nếu cùng Controller/Action (VD: /VatTu vs /VatTu?trangThai=...), chỉ active mục không query khi không lọc trangThai
-            if (string.Equals(item.Controller, "VatTu", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(item.Action, "Index", StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(currentQuery)
-                && currentQuery.Contains("trangThai=", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            return true;
+            return string.Equals(item.Controller, currentController, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(item.Action, currentAction, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

@@ -5,7 +5,7 @@
     ViewData["Title"] = "Quản lý Hồ sơ Nhân sự";
     var currentUser = SessionHelper.GetUser(Context.Session);
     bool laGiamDocUser = SessionHelper.IsGiamDoc(currentUser);
-    bool xemToanCongTy = laGiamDocUser || SessionHelper.IsDepartment(currentUser, "PNS");
+    bool xemToanCongTy = laGiamDocUser || SessionHelper.IsPhongToChucHanhChinh(currentUser);
     var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
     int? maPhongBan = ViewBag.MaPhongBan as int?;
     string? trangThai = ViewBag.TrangThai as string;
@@ -15,28 +15,31 @@
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
         <span class="qlct-header-tag"><i class="bi bi-people-fill"></i> Nhánh Nghiệp vụ — @(xemToanCongTy ? "Phạm vi Toàn công ty" : $"Phạm vi {currentUser?.TenPhongBan ?? "Phòng ban"}")</span>
-        <h3 class="fw-bold mb-1">Danh sách Hồ sơ Nhân sự &amp; Khởi tạo Tài khoản</h3>
+        <h3 class="fw-bold mb-1">Danh sách Hồ sơ Nhân sự Toàn công ty</h3>
         <p class="mb-0 small" style="color: #CBD5E1;">
             @(laGiamDocUser
-                ? "Giám đốc có toàn quyền xem 5 phòng ban, tạo tài khoản tinh gọn cho Manager/Nhân viên (chọn phòng ban qua Combobox) và quản trị trạng thái tài khoản."
-                : "Manager quản lý nhân sự trong phạm vi phòng ban được giao và có thể tạo tài khoản tinh gọn cho Nhân viên thuộc đúng phòng mình.")
+                ? "Giám đốc theo dõi toàn bộ hồ sơ nhân sự trên các phòng ban công ty."
+                : "Trưởng phòng Tổ chức – Hành chính quản lý danh sách hồ sơ lý lịch nhân sự toàn công ty và lập hồ sơ mới trình Giám đốc phê duyệt.")
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a asp-action="TheoDoiCongTrinh" class="btn btn-outline-light px-3">
-            <i class="bi bi-person-lines-fill me-1"></i>Theo dõi NS Công trình
-        </a>
-        <a asp-action="DuyetHoSo" class="btn btn-success px-3">
-            <i class="bi bi-patch-check-fill me-1"></i>Duyệt hồ sơ tự khai
-        </a>
-        <a asp-action="TaoTaiKhoanTinhGon" class="btn btn-amber px-4">
-            <i class="bi bi-person-plus-fill me-1"></i>Tạo tài khoản tinh gọn
-        </a>
-        <a asp-action="Create" class="btn btn-outline-light px-3">
-            <i class="bi bi-file-earmark-person me-1"></i>Lập hồ sơ lý lịch
-        </a>
-        <a asp-controller="PhanCong" asp-action="Index" class="btn btn-outline-light px-3">
-            <i class="bi bi-person-check-fill me-1"></i>Phân công dự án
+        @if (laGiamDocUser)
+        {
+            <a asp-action="DuyetHoSo" class="btn btn-amber px-3">
+                <i class="bi bi-patch-check-fill me-1"></i>Duyệt hồ sơ trình duyệt
+            </a>
+            <a asp-action="TaoTruongPhongTchc" class="btn btn-outline-light px-3">
+                <i class="bi bi-person-badge-fill me-1"></i>Tạo TP TC–HC
+            </a>
+        }
+        else
+        {
+            <a asp-action="TrinhDuyetHoSo" class="btn btn-amber px-4">
+                <i class="bi bi-file-earmark-person-fill me-1"></i>Lập hồ sơ trình Giám đốc
+            </a>
+        }
+        <a asp-controller="Home" asp-action="Dashboard" class="btn btn-outline-light px-3">
+            <i class="bi bi-arrow-left me-1"></i>Về Tổng quan
         </a>
     </div>
 </div>
