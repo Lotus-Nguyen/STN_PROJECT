@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -21,33 +22,30 @@ namespace QLCT.Web.Services
             var session = httpContextAccessor.HttpContext?.Session;
             if (session != null)
             {
-                var currentUser = SessionHelper.GetUser(session);
-                if (currentUser != null && currentUser.MaNd > 0)
+                var token = SessionHelper.GetToken(session);
+                if (!string.IsNullOrWhiteSpace(token))
                 {
-                    _http.DefaultRequestHeaders.Remove("X-User-Id");
-                    _http.DefaultRequestHeaders.Remove("X-Session-Version");
-                    _http.DefaultRequestHeaders.Add("X-User-Id", currentUser.MaNd.ToString());
-                    _http.DefaultRequestHeaders.Add("X-Session-Version", currentUser.PhienBanPhien.ToString());
+                    _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 }
             }
         }
 
-        // B1 (AC-07): Kiểm tra phiên đăng nhập đang mở trực tiếp với API
+        // B1 (AC-07) + Mục 1.2: Kiểm tra phiên đăng nhập trực tiếp từ JWT Bearer Token
         public async Task<(bool DaKiemTra, bool HopLe, string? LyDo)> KiemTraPhienAsync(int maNd, int phienBan)
         {
             try
             {
-                var response = await _http.GetAsync($"api/NguoiDung/{maNd}/kiem-tra-phien?phienBan={phienBan}");
+                var response = await _http.GetAsync("api/NguoiDung/kiem-tra-phien");
                 string content = await response.Content.ReadAsStringAsync();
 
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    return (true, false, LayThongBao(content, "Phiên đăng nhập đã bị thu hồi."));
+                    return (true, false, LayThongBao(content, "Phiên đăng nhập đã hết hạn hoặc bị thu hồi."));
                 }
 
                 if (response.IsSuccessStatusCode)
                 {
-                    var dto = JsonSerializer.Deserialize<KiemTraPhienResponseDTO>(content, _jsonOptions);
+                    var dto = GiaiMaDuLieu<KiemTraPhienResponseDTO>(content);
                     if (dto != null && !dto.HopLe)
                         return (true, false, dto.ThongBao);
                     return (true, true, null);
@@ -61,7 +59,24 @@ namespace QLCT.Web.Services
             }
         }
 
-        // Trích xuất thông báo tiếng Việt từ JSON do QLCT.API trả về (kèm chi tiết validation errors nếu có)
+        // Giải mã payload theo chuẩn thống nhất { data, meta, errorCode, message, fieldErrors } (kèm fallback đọc thẳng JSON gốc)
+        private static T? GiaiMaDuLieu<T>(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return default;
+
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var dataElem))
+            {
+                if (dataElem.ValueKind == JsonValueKind.Null || dataElem.ValueKind == JsonValueKind.Undefined)
+                    return default;
+                return JsonSerializer.Deserialize<T>(dataElem.GetRawText(), _jsonOptions);
+            }
+
+            return JsonSerializer.Deserialize<T>(json, _jsonOptions);
+        }
+
+        // Trích xuất thông báo tiếng Việt từ JSON chuẩn { message, fieldErrors, errorCode }
         private static string LayThongBao(string json, string macDinh)
         {
             try
@@ -69,18 +84,19 @@ namespace QLCT.Web.Services
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
 
+                string? baseMessage = null;
                 if (root.TryGetProperty("message", out var msgElem))
-                {
-                    string? msg = msgElem.GetString();
-                    if (!string.IsNullOrWhiteSpace(msg))
-                        return msg;
-                }
+                    baseMessage = msgElem.GetString();
 
-                // Trích xuất chi tiết lỗi từng trường từ ASP.NET Core ValidationProblemDetails
-                if (root.TryGetProperty("errors", out var errorsElem) && errorsElem.ValueKind == JsonValueKind.Object)
+                // Đọc fieldErrors (chuẩn Mục 1.2) hoặc errors (ASP.NET ValidationProblemDetails)
+                JsonElement errObj = default;
+                bool hasErrObj = (root.TryGetProperty("fieldErrors", out errObj) && errObj.ValueKind == JsonValueKind.Object)
+                    || (root.TryGetProperty("errors", out errObj) && errObj.ValueKind == JsonValueKind.Object);
+
+                if (hasErrObj)
                 {
                     var chiTiet = new List<string>();
-                    foreach (var prop in errorsElem.EnumerateObject())
+                    foreach (var prop in errObj.EnumerateObject())
                     {
                         if (prop.Value.ValueKind == JsonValueKind.Array)
                         {
@@ -92,9 +108,16 @@ namespace QLCT.Web.Services
                             }
                         }
                     }
+
                     if (chiTiet.Count > 0)
-                        return "Dữ liệu không hợp lệ — " + string.Join(" | ", chiTiet);
+                    {
+                        string prefix = string.IsNullOrWhiteSpace(baseMessage) ? "Dữ liệu không hợp lệ" : baseMessage;
+                        return $"{prefix} — {string.Join(" | ", chiTiet)}";
+                    }
                 }
+
+                if (!string.IsNullOrWhiteSpace(baseMessage))
+                    return baseMessage;
 
                 if (root.TryGetProperty("title", out var titleElem))
                 {
@@ -112,14 +135,19 @@ namespace QLCT.Web.Services
             try
             {
                 using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var target = root.TryGetProperty("meta", out var metaElem) && metaElem.ValueKind == JsonValueKind.Object
+                    ? metaElem
+                    : root;
+
                 bool? emailOk = null;
                 string? emailMsg = null;
-                if (doc.RootElement.TryGetProperty("emailGuiThanhCong", out var okElem) &&
+                if (target.TryGetProperty("emailGuiThanhCong", out var okElem) &&
                     (okElem.ValueKind == JsonValueKind.True || okElem.ValueKind == JsonValueKind.False))
                 {
                     emailOk = okElem.GetBoolean();
                 }
-                if (doc.RootElement.TryGetProperty("thongBaoEmail", out var msgElem))
+                if (target.TryGetProperty("thongBaoEmail", out var msgElem))
                 {
                     emailMsg = msgElem.GetString();
                 }
@@ -131,7 +159,7 @@ namespace QLCT.Web.Services
             }
         }
 
-        // 1. Gọi GET lấy danh sách hoặc 1 đối tượng
+        // 1. Gọi GET lấy danh sách hoặc 1 đối tượng (tự giải nén thuộc tính "data" của chuẩn Response mới)
         public async Task<(bool ThanhCong, string ThongBao, T? DuLieu)> GetAsync<T>(string endpoint)
         {
             try
@@ -142,8 +170,8 @@ namespace QLCT.Web.Services
                 if (!response.IsSuccessStatusCode)
                     return (false, LayThongBao(content, $"Lỗi HTTP {(int)response.StatusCode}"), default);
 
-                var data = JsonSerializer.Deserialize<T>(content, _jsonOptions);
-                return (true, "Thành công", data);
+                var data = GiaiMaDuLieu<T>(content);
+                return (true, LayThongBao(content, "Thành công"), data);
             }
             catch (HttpRequestException)
             {
@@ -163,11 +191,7 @@ namespace QLCT.Web.Services
                 if (!response.IsSuccessStatusCode)
                     return (false, message, default);
 
-                using var doc = JsonDocument.Parse(content);
-                T? data = default;
-                if (doc.RootElement.TryGetProperty("data", out var dataElem))
-                    data = JsonSerializer.Deserialize<T>(dataElem.GetRawText(), _jsonOptions);
-
+                var data = GiaiMaDuLieu<T>(content);
                 return (true, message, data);
             }
             catch (HttpRequestException)
@@ -176,7 +200,7 @@ namespace QLCT.Web.Services
             }
         }
 
-        // 2b. Gọi POST trả về thông báo + trạng thái gửi Email (dùng cho Tạo Manager, Tạo Nhân sự, Phân công)
+        // 2b. Gọi POST trả về thông báo + trạng thái gửi Email (từ meta)
         public async Task<(bool ThanhCong, string ThongBao, bool? EmailGuiThanhCong, string? ThongBaoEmail)> PostWithEmailStatusAsync(string endpoint, object body)
         {
             try
@@ -242,6 +266,56 @@ namespace QLCT.Web.Services
             catch (HttpRequestException)
             {
                 return (false, "Không kết nối được tới QLCT.API. Hãy đảm bảo API đang chạy.");
+            }
+        }
+
+        // 6. Phần 3: Upload tệp multipart/form-data (CV PDF/DOCX) kèm JWT Bearer Token
+        public async Task<(bool ThanhCong, string ThongBao)> PostFileAsync(string endpoint, IFormFile file, string fieldName = "file")
+        {
+            try
+            {
+                using var form = new MultipartFormDataContent();
+                using var stream = file.OpenReadStream();
+                using var fileContent = new StreamContent(stream);
+                if (!string.IsNullOrWhiteSpace(file.ContentType))
+                    fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+
+                form.Add(fileContent, fieldName, file.FileName);
+
+                var response = await _http.PostAsync(endpoint, form);
+                string content = await response.Content.ReadAsStringAsync();
+                string message = LayThongBao(content, response.IsSuccessStatusCode ? "Tải lên tệp thành công." : $"Lỗi HTTP {(int)response.StatusCode}");
+                return (response.IsSuccessStatusCode, message);
+            }
+            catch (HttpRequestException)
+            {
+                return (false, "Không kết nối được tới QLCT.API. Hãy đảm bảo API đang chạy.");
+            }
+        }
+
+        // 7. Phần 3: Tải tệp binary (xem / tải CV) kèm JWT Bearer Token
+        public async Task<(bool ThanhCong, string ThongBao, byte[]? Bytes, string ContentType, string FileName)> GetFileAsync(string endpoint)
+        {
+            try
+            {
+                var response = await _http.GetAsync(endpoint);
+                if (!response.IsSuccessStatusCode)
+                {
+                    string err = await response.Content.ReadAsStringAsync();
+                    return (false, LayThongBao(err, $"Không tải được tệp (HTTP {(int)response.StatusCode})."), null, "application/octet-stream", "cv");
+                }
+
+                byte[] bytes = await response.Content.ReadAsByteArrayAsync();
+                string contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+                string fileName = response.Content.Headers.ContentDisposition?.FileNameStar
+                    ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                    ?? (contentType == "application/pdf" ? "CV.pdf" : "CV.docx");
+
+                return (true, "Thành công", bytes, contentType, fileName);
+            }
+            catch (HttpRequestException)
+            {
+                return (false, "Không kết nối được tới QLCT.API. Hãy đảm bảo API đang chạy.", null, "application/octet-stream", "cv");
             }
         }
     }

@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Phân công Nhân sự vào Dự án";
     var currentUser = SessionHelper.GetUser(Context.Session);
-    bool laAdmin = SessionHelper.IsAdmin(currentUser);
+    bool laAdmin = SessionHelper.IsGiamDoc(currentUser);
 }
 
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
@@ -12,8 +12,8 @@
         <h3 class="fw-bold mb-1">Phân công Nhân sự vào Dự án</h3>
         <p class="mb-0 small" style="color: #CBD5E1;">
             @(laAdmin
-                ? "Admin có quyền phân công và thu hồi nhân sự trên toàn bộ dự án (phân cấp Admin > Manager)."
-                : "Manager chỉ thao tác phân công & thu hồi trên các dự án thuộc phạm vi được Admin giao phụ trách (AC-05).")
+                ? "Giám đốc có quyền phân công và thu hồi nhân sự trên toàn bộ dự án (phân cấp Giám đốc > Manager)."
+                : "Manager chỉ thao tác phân công & thu hồi trên các dự án thuộc phạm vi được Giám đốc giao phụ trách (AC-05).")
         </p>
     </div>
     @if (laAdmin)

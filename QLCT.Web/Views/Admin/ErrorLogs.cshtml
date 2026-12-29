@@ -1,0 +1,123 @@
+@model List<QLCT.DTO.SystemErrorLogDTO>
+@{
+    ViewData["Title"] = "Nhật ký Lỗi Hệ thống (Error Log)";
+    string? mucDo = ViewBag.MucDo as string;
+    string? tuKhoa = ViewBag.TuKhoa as string;
+    string? tuNgay = ViewBag.TuNgay as string;
+    string? denNgay = ViewBag.DenNgay as string;
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-bug-fill"></i> Phần 4 — Giám sát Log (Chỉ đọc)</span>
+        <h3 class="fw-bold mb-1">Nhật ký Lỗi Hệ thống (<code>system_error_log</code>)</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            GlobalExceptionMiddleware tự động bắt mọi ngoại lệ Backend/API, ghi đồng thời vào bảng Append-Only DB và tệp rolling <code>Logs/error-yyyy-MM-dd.log</code>.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <form asp-action="MoPhongLoi" method="post" class="d-inline"
+              onsubmit="return confirm('Mô phỏng phát sinh 1 ngoại lệ kỹ thuật trên QLCT.API để kiểm chứng GlobalExceptionMiddleware tự ghi DB & file .log?');">
+            <button type="submit" class="btn btn-amber btn-sm fw-semibold">
+                <i class="bi bi-lightning-charge-fill me-1"></i>Mô phỏng lỗi (Test Middleware)
+            </button>
+        </form>
+        <a asp-action="LogFiles" asp-route-loaiLog="Error" class="btn btn-outline-light btn-sm">
+            <i class="bi bi-file-earmark-arrow-down me-1"></i>Tải file .log
+        </a>
+        <a asp-action="NhatKyHeThong" class="btn btn-outline-light btn-sm">Nhật ký Hoạt động</a>
+        <a asp-action="Index" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Tổng quan</a>
+    </div>
+</div>
+
+<div class="qlct-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Mức độ</label>
+            <select name="mucDo" class="form-select form-select-sm">
+                <option value="">Tất cả</option>
+                <option value="Warning" selected="@(mucDo == "Warning")">Warning</option>
+                <option value="Error" selected="@(mucDo == "Error")">Error</option>
+                <option value="Critical" selected="@(mucDo == "Critical")">Critical</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Từ khóa (API / Thông điệp)</label>
+            <input name="tuKhoa" value="@tuKhoa" class="form-control form-control-sm" placeholder="Nhập từ khóa tìm kiếm..." />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Từ ngày</label>
+            <input type="date" name="tuNgay" value="@tuNgay" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Đến ngày</label>
+            <input type="date" name="denNgay" value="@denNgay" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-search me-1"></i>Lọc</button>
+            <a asp-action="ErrorLogs" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
+        </div>
+    </form>
+</div>
+
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Thời gian</th>
+                    <th>Mức độ</th>
+                    <th>API / HTTP</th>
+                    <th>Thông điệp lỗi</th>
+                    <th>Người dùng / IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            <i class="bi bi-check-circle text-success fs-4 d-block mb-1"></i>
+                            Không có bản ghi lỗi kỹ thuật nào.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var e in Model)
+                    {
+                        string badge = e.MucDo == "Critical" ? "bg-dark"
+                            : e.MucDo == "Warning" ? "bg-warning text-dark" : "bg-danger";
+                        <tr>
+                            <td class="font-mono-tech small text-muted">#@e.MaLoi</td>
+                            <td class="font-mono-tech small text-nowrap">@e.ThoiGian.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td><span class="badge @badge">@e.MucDo</span></td>
+                            <td>
+                                <code class="small">@(e.DuongDanApi ?? "—")</code>
+                                @if (e.MaTrangThai.HasValue)
+                                {
+                                    <span class="badge bg-light text-dark border ms-1">@e.MaTrangThai</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="small fw-semibold">@e.ThongDiepLoi</div>
+                                @if (!string.IsNullOrWhiteSpace(e.StackTrace))
+                                {
+                                    <details class="mt-1">
+                                        <summary class="small text-primary" style="cursor:pointer;">Xem Stack Trace</summary>
+                                        <pre class="bg-light p-2 rounded small mt-1 mb-0" style="max-height:180px;overflow:auto;">@e.StackTrace</pre>
+                                    </details>
+                                }
+                            </td>
+                            <td class="small text-muted">
+                                @(e.TenNguoiDung ?? "Ẩn danh")
+                                <div class="font-mono-tech">@(e.IpAddress ?? "—")</div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

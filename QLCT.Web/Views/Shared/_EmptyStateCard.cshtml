@@ -1,0 +1,112 @@
+@model QLCT.DTO.EmptyStateInfoDTO
+@{
+    string loai = Model?.Loai ?? "NONE";
+    string iconClass = loai switch
+    {
+        "CHUA_HOAN_TAT_HO_SO" => "bi-file-earmark-person-fill",
+        "CHO_PHE_DUYET" => "bi-hourglass-split",
+        "BI_TU_CHOI" => "bi-x-octagon-fill",
+        "CHUA_CO_CONG_TRINH" => "bi-folder-x",
+        _ => "bi-info-circle-fill"
+    };
+
+    string iconBgStyle = loai switch
+    {
+        "CHUA_HOAN_TAT_HO_SO" => "background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A;",
+        "CHO_PHE_DUYET" => "background: #DBEAFE; color: #1D4ED8; border: 1px solid #BFDBFE;",
+        "BI_TU_CHOI" => "background: #FEE2E2; color: #B91C1C; border: 1px solid #FECACA;",
+        "CHUA_CO_CONG_TRINH" => "background: #D1FAE5; color: #047857; border: 1px solid #A7F3D0;",
+        _ => "background: #E2E8F0; color: #334155;"
+    };
+
+    string badgeClass = loai switch
+    {
+        "CHUA_HOAN_TAT_HO_SO" => "bg-warning-subtle text-warning-emphasis border-warning-subtle",
+        "CHO_PHE_DUYET" => "bg-info-subtle text-info-emphasis border-info-subtle",
+        "BI_TU_CHOI" => "bg-danger-subtle text-danger border-danger-subtle",
+        "CHUA_CO_CONG_TRINH" => "bg-success-subtle text-success border-success-subtle",
+        _ => "bg-secondary-subtle text-secondary"
+    };
+
+    string buttonClass = loai switch
+    {
+        "BI_TU_CHOI" => "btn-danger",
+        "CHUA_HOAN_TAT_HO_SO" => "btn-amber",
+        "CHO_PHE_DUYET" => "btn-outline-primary",
+        _ => "btn-navy"
+    };
+
+    int buocHienTai = loai switch
+    {
+        "CHUA_HOAN_TAT_HO_SO" => 1,
+        "BI_TU_CHOI" => 1,
+        "CHO_PHE_DUYET" => 2,
+        "CHUA_CO_CONG_TRINH" => 3,
+        _ => 3
+    };
+}
+
+@if (Model != null && loai != "NONE")
+{
+    <div class="qlct-empty-state my-4 text-center p-4 p-md-5">
+        <div class="mb-3">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-4 mx-auto"
+                  style="width: 72px; height: 72px; font-size: 2rem; @iconBgStyle">
+                <i class="bi @iconClass"></i>
+            </span>
+        </div>
+
+        <div class="mb-2">
+            <span class="badge border px-3 py-2 fw-semibold @badgeClass">
+                Trạng thái hồ sơ: @Model.TrangThaiHienTai
+            </span>
+        </div>
+
+        <h4 class="fw-bold text-dark mb-2">@Model.TieuDe</h4>
+        <p class="text-muted mx-auto mb-4" style="max-width: 620px; line-height: 1.65;">
+            @Model.ThongBaoHuongDan
+        </p>
+
+        @if (loai == "BI_TU_CHOI" && !string.IsNullOrWhiteSpace(Model.LyDoTuChoi))
+        {
+            <div class="alert alert-danger text-start mx-auto mb-4" style="max-width: 580px;">
+                <div class="fw-bold mb-1">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>Lý do từ chối từ người phê duyệt:
+                </div>
+                <div class="mb-0">@Model.LyDoTuChoi</div>
+            </div>
+        }
+
+        <!-- Thanh tiến trình 3 bước vòng đời hồ sơ nhân sự -->
+        <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 gap-md-3 mb-4 small">
+            <span class="px-3 py-1 rounded-pill @(buocHienTai >= 1 ? "bg-dark text-white fw-semibold" : "bg-light text-muted border")">
+                1. Tự khai &amp; Upload CV
+            </span>
+            <i class="bi bi-chevron-right text-muted"></i>
+            <span class="px-3 py-1 rounded-pill @(buocHienTai >= 2 ? "bg-primary text-white fw-semibold" : "bg-light text-muted border")">
+                2. Chờ phê duyệt
+            </span>
+            <i class="bi bi-chevron-right text-muted"></i>
+            <span class="px-3 py-1 rounded-pill @(buocHienTai >= 3 ? "bg-success text-white fw-semibold" : "bg-light text-muted border")">
+                3. Hồ sơ Chính thức &amp; Nhận công trình
+            </span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.DuongDanDieuHuong) && !string.IsNullOrWhiteSpace(Model.NhanNutDieuHuong))
+        {
+            <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                <a href="@Model.DuongDanDieuHuong" class="btn @buttonClass px-4 py-2 fw-semibold">
+                    <i class="bi bi-arrow-right-circle-fill me-1"></i>@Model.NhanNutDieuHuong
+                </a>
+            </div>
+        }
+
+        @if (Model.CanChanDuLieuCongTy)
+        {
+            <div class="small text-muted border-top pt-3 mt-3 mx-auto" style="max-width: 560px;">
+                <i class="bi bi-shield-lock-fill me-1 text-primary"></i>
+                <strong>Bảo vệ dữ liệu công ty:</strong> Danh sách công trình, vật tư và nhật ký thi công được ẩn hoàn toàn cho đến khi hồ sơ cá nhân của bạn đạt trạng thái <strong>Chính thức</strong>.
+            </div>
+        }
+    </div>
+}

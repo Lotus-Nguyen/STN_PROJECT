@@ -1,9 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using QLCT.DTO;
+using QLCT.Web.Filters;
 using QLCT.Web.Services;
 
 namespace QLCT.Web.Controllers
 {
+    [BlockSystemAdmin]
+    [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG", "TP_KETOAN", "NV_KETOAN")]
     public class NhatKyController : Controller
     {
         private readonly ApiService _api;
@@ -54,6 +57,14 @@ namespace QLCT.Web.Controllers
             var (user, redirect) = KiemTraQuyenThiCong();
             if (redirect != null || user == null) return redirect!;
 
+            if (SessionHelper.IsUser(user))
+            {
+                // Phần 3: Chặn rò dữ liệu công ty khi hồ sơ nhân viên chưa đạt 'Chính thức'
+                var meRes = await _api.GetAsync<AuthMeResponseDTO>("api/auth/me");
+                if (meRes.DuLieu?.EmptyState?.CanChanDuLieuCongTy == true)
+                    return RedirectToAction("Index", "DuAnCuaToi");
+            }
+
             var dsCongTrinh = await LayDanhSachCongTrinhTheoQuyenAsync(user);
 
             // Chặn User xem nhật ký của dự án không được phân công
@@ -88,6 +99,7 @@ namespace QLCT.Web.Controllers
 
         // 2. Ghi nhật ký thi công mới
         [HttpGet]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG")]
         public async Task<IActionResult> Create(string? maCt = null)
         {
             var (user, redirect) = KiemTraQuyenThiCong();
@@ -115,6 +127,7 @@ namespace QLCT.Web.Controllers
         }
 
         [HttpPost]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG")]
         public async Task<IActionResult> Create(TaoNhatKyDTO dto)
         {
             var (user, redirect) = KiemTraQuyenThiCong();
@@ -136,6 +149,7 @@ namespace QLCT.Web.Controllers
 
         // 3. Cập nhật nhật ký thi công (lấy từ danh sách theo maCt để khớp API)
         [HttpGet]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG")]
         public async Task<IActionResult> Edit(int id, string? maCt = null)
         {
             var (user, redirect) = KiemTraQuyenThiCong();
@@ -185,6 +199,7 @@ namespace QLCT.Web.Controllers
         }
 
         [HttpPost]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG")]
         public async Task<IActionResult> Edit(int id, TaoNhatKyDTO dto)
         {
             var (user, redirect) = KiemTraQuyenThiCong();
@@ -217,6 +232,7 @@ namespace QLCT.Web.Controllers
 
         // 4. Xóa nhật ký thi công
         [HttpPost]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG")]
         public async Task<IActionResult> Delete(int id, string? maCt = null)
         {
             var (user, redirect) = KiemTraQuyenThiCong();

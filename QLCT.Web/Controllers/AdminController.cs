@@ -5,6 +5,11 @@ using QLCT.Web.Services;
 
 namespace QLCT.Web.Controllers
 {
+    /// <summary>
+    /// Controller Nhánh Kỹ thuật dành riêng cho System Admin (Phần 2 — V3):
+    /// Tối giản tuyệt đối: chỉ giữ Tổng quan, Khởi tạo Giám đốc (Manager) và Giám sát Log (Error Log, Activity Log, Tệp .log).
+    /// Chặn hoàn toàn mọi chức năng nghiệp vụ và danh sách tài khoản nhân viên.
+    /// </summary>
     public class AdminController : Controller
     {
         private readonly ApiService _api;
@@ -14,7 +19,7 @@ namespace QLCT.Web.Controllers
             _api = api;
         }
 
-        private (NguoiDungResponseDTO? User, IActionResult? Redirect) KiemTraQuyenAdmin()
+        private (NguoiDungResponseDTO? User, IActionResult? Redirect) KiemTraQuyenSystemAdmin()
         {
             var user = SessionHelper.GetUser(HttpContext.Session);
             if (user == null)
@@ -22,259 +27,269 @@ namespace QLCT.Web.Controllers
 
             if (!SessionHelper.IsAdmin(user))
             {
-                TempData["Error"] = "Khu vực này chỉ dành riêng cho Quản trị hệ thống (Admin).";
+                TempData["Error"] = "Khu vực này chỉ dành riêng cho Quản trị kỹ thuật hệ thống (SystemAdmin).";
                 return (null, RedirectToAction("Index", "Home"));
             }
 
             return (user, null);
         }
 
-        // 1. Dashboard Quản trị
+        // 1. Tổng quan Nhánh Kỹ thuật
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? blocked = null)
         {
-            var (_, redirect) = KiemTraQuyenAdmin();
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
             if (redirect != null) return redirect;
 
-            var usersTask = _api.GetAsync<List<NguoiDungResponseDTO>>("api/NguoiDung");
-            var choCapTask = _api.GetAsync<List<HoSoNhanSuDTO>>("api/NhanSu/chua-co-tai-khoan");
-            var logsTask = _api.GetAsync<List<NhatKyHeThongDTO>>("api/NguoiDung/admin/nhat-ky-he-thong?soLuong=100");
-            var emailsTask = _api.GetAsync<List<LichSuEmailDTO>>("api/NguoiDung/admin/lich-su-email?soLuong=100");
+            if (string.Equals(blocked, "business", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["Error"] = "System Admin thuộc nhánh Kỹ thuật, tuyệt đối không có quyền truy cập dữ liệu hay màn hình nghiệp vụ công ty.";
+            }
+            else if (string.Equals(blocked, "scope", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["Error"] = "Chức năng này không nằm trong phạm vi của System Admin. Admin chỉ giữ Tổng quan, Khởi tạo Giám đốc và Giám sát Log.";
+            }
 
-            await Task.WhenAll(usersTask, choCapTask, logsTask, emailsTask);
+            var gdTask = _api.GetAsync<TrangThaiGiamDocDTO>("api/system-admin/giam-doc");
+            var errTask = _api.GetAsync<List<SystemErrorLogDTO>>("api/system-admin/error-logs?soLuong=50");
+            var logsTask = _api.GetAsync<List<NhatKyHeThongDTO>>("api/system-admin/nhat-ky-he-thong?soLuong=100");
+            var filesTask = _api.GetAsync<List<LogFileInfoDTO>>("api/system-admin/log-files");
 
-            var users = usersTask.Result.DuLieu ?? new List<NguoiDungResponseDTO>();
-            var choCap = choCapTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>();
+            await Task.WhenAll(gdTask, errTask, logsTask, filesTask);
+
+            var gdStatus = gdTask.Result.DuLieu;
+            var errors = errTask.Result.DuLieu ?? new List<SystemErrorLogDTO>();
             var logs = logsTask.Result.DuLieu ?? new List<NhatKyHeThongDTO>();
-            var emails = emailsTask.Result.DuLieu ?? new List<LichSuEmailDTO>();
+            var logFiles = filesTask.Result.DuLieu ?? new List<LogFileInfoDTO>();
 
             var vm = new AdminDashboardViewModel
             {
-                TongTaiKhoan = users.Count,
-                SoManagerHoatDong = users.Count(u =>
-                    string.Equals(u.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase)
-                    && u.TrangThai == "Hoạt động"),
-                SoTaiKhoanBiKhoaHoacThuHoi = users.Count(u => u.TrangThai != "Hoạt động"),
-                SoHoSoChoCapTaiKhoan = choCap.Count,
+                DaKhoiTaoGiamDoc = gdStatus?.DaKhoiTao ?? false,
+                TaiKhoanGiamDoc = gdStatus?.TaiKhoanGiamDoc,
+                TongErrorLog = errors.Count,
                 TongNhatKyHeThong = logs.Count,
-                TongEmailDaGui = emails.Count,
-                SoEmailThanhCong = emails.Count(e => e.TrangThaiGui == "Thành công"),
-                NhatKyGanDay = logs.Take(8).ToList(),
-                EmailGanDay = emails.Take(6).ToList()
+                TongFileLog = logFiles.Count,
+                ErrorLogGanDay = errors.Take(6).ToList(),
+                NhatKyGanDay = logs.Take(8).ToList()
             };
 
             return View(vm);
         }
 
-        // 2. Quản lý Tài khoản & Quyền Manager
+        // 2. Mục 1 — Khởi tạo tài khoản Giám đốc cố định ban đầu
         [HttpGet]
-        public async Task<IActionResult> QuanLyTaiKhoan()
+        public async Task<IActionResult> KhoiTaoGiamDoc()
         {
-            var (_, redirect) = KiemTraQuyenAdmin();
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
             if (redirect != null) return redirect;
 
-            var usersTask = _api.GetAsync<List<NguoiDungResponseDTO>>("api/NguoiDung");
-            var choCapTask = _api.GetAsync<List<HoSoNhanSuDTO>>("api/NhanSu/chua-co-tai-khoan");
-            var pbTask = _api.GetAsync<List<PhongBanDTO>>("api/PhongBan");
-            await Task.WhenAll(usersTask, choCapTask, pbTask);
+            var res = await _api.GetAsync<TrangThaiGiamDocDTO>("api/system-admin/giam-doc");
+            if (!res.ThanhCong)
+                TempData["Error"] = res.ThongBao;
 
-            if (!usersTask.Result.ThanhCong)
-                TempData["Error"] = usersTask.Result.ThongBao;
-
-            var vm = new AdminQuanLyTaiKhoanViewModel
+            var vm = new AdminKhoiTaoGiamDocViewModel
             {
-                DanhSachTaiKhoan = usersTask.Result.DuLieu ?? new List<NguoiDungResponseDTO>(),
-                DanhSachHoSoChuaCoTaiKhoan = choCapTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>(),
-                DanhSachPhongBan = pbTask.Result.DuLieu ?? new List<PhongBanDTO>(),
-                FormTaoManager = new TaoTaiKhoanManagerDTO
-                {
-                    CapBac = "Trưởng phòng",
-                    ChucDanh = "Trưởng phòng Nhân sự",
-                    GuiEmailThongBao = true
-                }
+                DaKhoiTao = res.DuLieu?.DaKhoiTao ?? false,
+                TaiKhoanGiamDoc = res.DuLieu?.TaiKhoanGiamDoc,
+                Form = new KhoiTaoGiamDocDTO { GuiEmailThongBao = true }
             };
 
             return View(vm);
         }
 
-        // 2a-0. FR-02: Admin cấp tài khoản đăng nhập cho Hồ sơ nhân sự đã được Manager lập
         [HttpPost]
-        public async Task<IActionResult> CapTaiKhoanTuHoSo(CapTaiKhoanTuHoSoDTO dto)
+        public async Task<IActionResult> KhoiTaoGiamDoc(AdminKhoiTaoGiamDocViewModel model)
         {
-            var (admin, redirect) = KiemTraQuyenAdmin();
-            if (redirect != null || admin == null) return redirect!;
-
-            dto.NguoiThucHienId = admin.MaNd;
-            var res = await _api.PostWithEmailStatusAsync("api/NguoiDung/admin/cap-tai-khoan", dto);
-
-            if (!res.ThanhCong)
-            {
-                TempData["Error"] = res.ThongBao;
-            }
-            else
-            {
-                TempData["Success"] = res.ThongBao;
-                if (!string.IsNullOrWhiteSpace(res.ThongBaoEmail))
-                    TempData["Info"] = $"Trạng thái Email: {res.ThongBaoEmail}";
-            }
-
-            return RedirectToAction(nameof(QuanLyTaiKhoan));
-        }
-
-        // 2a. Tạo tài khoản Manager mới
-        [HttpPost]
-        public async Task<IActionResult> TaoManager(TaoTaiKhoanManagerDTO dto)
-        {
-            var (admin, redirect) = KiemTraQuyenAdmin();
-            if (redirect != null || admin == null) return redirect!;
-
-            dto.NguoiThucHienId = admin.MaNd;
-            var res = await _api.PostWithEmailStatusAsync("api/NguoiDung/admin/tao-manager", dto);
-
-            if (!res.ThanhCong)
-            {
-                TempData["Error"] = res.ThongBao;
-            }
-            else
-            {
-                TempData["Success"] = res.ThongBao;
-                if (!string.IsNullOrWhiteSpace(res.ThongBaoEmail))
-                    TempData["Info"] = $"Trạng thái Email: {res.ThongBaoEmail}";
-            }
-
-            return RedirectToAction(nameof(QuanLyTaiKhoan));
-        }
-
-        // 2b. Cấp quyền Manager cho tài khoản có sẵn
-        [HttpPost]
-        public async Task<IActionResult> CapQuyenManager(int id, string? lyDo)
-        {
-            var (admin, redirect) = KiemTraQuyenAdmin();
-            if (redirect != null || admin == null) return redirect!;
-
-            var dto = new CapThuHoiQuyenManagerDTO
-            {
-                MaNd = id,
-                CapQuyenManager = true,
-                NguoiThucHienId = admin.MaNd,
-                LyDo = lyDo
-            };
-
-            var res = await _api.PutAsync($"api/NguoiDung/admin/{id}/cap-quyen-manager", dto);
-            TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
-            return RedirectToAction(nameof(QuanLyTaiKhoan));
-        }
-
-        // 2c. Thu hồi quyền Manager
-        [HttpPost]
-        public async Task<IActionResult> ThuHoiManager(int id, int? maVaiTroThayThe, string? lyDo)
-        {
-            var (admin, redirect) = KiemTraQuyenAdmin();
-            if (redirect != null || admin == null) return redirect!;
-
-            var dto = new CapThuHoiQuyenManagerDTO
-            {
-                MaNd = id,
-                CapQuyenManager = false,
-                MaVaiTroThayThe = maVaiTroThayThe,
-                NguoiThucHienId = admin.MaNd,
-                LyDo = lyDo
-            };
-
-            var res = await _api.PutAsync($"api/NguoiDung/admin/{id}/thu-hoi-manager", dto);
-            TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
-            return RedirectToAction(nameof(QuanLyTaiKhoan));
-        }
-
-        // 2d. Khóa / Mở khóa / Thu hồi trạng thái tài khoản
-        [HttpPost]
-        public async Task<IActionResult> CapNhatTrangThai(int id, string trangThai, string? lyDo)
-        {
-            var (admin, redirect) = KiemTraQuyenAdmin();
-            if (redirect != null || admin == null) return redirect!;
-
-            var dto = new CapNhatTrangThaiTaiKhoanDTO
-            {
-                MaNd = id,
-                TrangThai = trangThai,
-                NguoiThucHienId = admin.MaNd,
-                LyDo = lyDo
-            };
-
-            var res = await _api.PutAsync($"api/NguoiDung/admin/{id}/trang-thai", dto);
-            TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
-            return RedirectToAction(nameof(QuanLyTaiKhoan));
-        }
-
-        // 3. Nhật ký Hệ thống
-        [HttpGet]
-        public async Task<IActionResult> NhatKyHeThong(string? hanhDong = null, int soLuong = 100)
-        {
-            var (_, redirect) = KiemTraQuyenAdmin();
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
             if (redirect != null) return redirect;
 
+            var res = await _api.PostWithEmailStatusAsync("api/system-admin/khoi-tao-giam-doc", model.Form);
+            if (!res.ThanhCong)
+            {
+                TempData["Error"] = res.ThongBao;
+                var statusRes = await _api.GetAsync<TrangThaiGiamDocDTO>("api/system-admin/giam-doc");
+                model.DaKhoiTao = statusRes.DuLieu?.DaKhoiTao ?? false;
+                model.TaiKhoanGiamDoc = statusRes.DuLieu?.TaiKhoanGiamDoc;
+                return View(model);
+            }
+
+            TempData["Success"] = res.ThongBao;
+            if (!string.IsNullOrWhiteSpace(res.ThongBaoEmail))
+                TempData["Info"] = $"Trạng thái Email: {res.ThongBaoEmail}";
+
+            return RedirectToAction(nameof(KhoiTaoGiamDoc));
+        }
+
+        // Phần 2 (V3): Gỡ bỏ màn hình Tài khoản kỹ thuật & Quản lý tài khoản khỏi phạm vi System Admin
+        [HttpGet]
+        public IActionResult TaiKhoanKyThuat()
+        {
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
+
+            return RedirectToAction(nameof(Index), new { blocked = "scope" });
+        }
+
+        [HttpGet]
+        public IActionResult QuanLyTaiKhoan()
+        {
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
+
+            return RedirectToAction(nameof(Index), new { blocked = "scope" });
+        }
+
+        // 4a. Mục 3 — Giám sát Nhật ký lỗi hệ thống (Error Log chỉ đọc, lọc mức độ/từ khóa/khoảng ngày)
+        [HttpGet]
+        public async Task<IActionResult> ErrorLogs(string? mucDo = null, string? tuKhoa = null, string? tuNgay = null, string? denNgay = null)
+        {
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
+
+            var qs = new List<string> { "soLuong=200" };
+            if (!string.IsNullOrWhiteSpace(mucDo))
+                qs.Add($"mucDo={Uri.EscapeDataString(mucDo.Trim())}");
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+                qs.Add($"tuKhoa={Uri.EscapeDataString(tuKhoa.Trim())}");
+            if (!string.IsNullOrWhiteSpace(tuNgay))
+                qs.Add($"tuNgay={Uri.EscapeDataString(tuNgay.Trim())}");
+            if (!string.IsNullOrWhiteSpace(denNgay))
+                qs.Add($"denNgay={Uri.EscapeDataString(denNgay.Trim())}");
+
+            var res = await _api.GetAsync<List<SystemErrorLogDTO>>($"api/system-admin/error-logs?{string.Join("&", qs)}");
+            if (!res.ThanhCong)
+                TempData["Error"] = res.ThongBao;
+
+            ViewBag.MucDo = mucDo;
+            ViewBag.TuKhoa = tuKhoa;
+            ViewBag.TuNgay = tuNgay;
+            ViewBag.DenNgay = denNgay;
+            return View(res.DuLieu ?? new List<SystemErrorLogDTO>());
+        }
+
+        // 4a-test. Mô phỏng 1 ngoại lệ để kiểm chứng trực tiếp GlobalExceptionMiddleware (ghi DB + file .log)
+        [HttpPost]
+        public async Task<IActionResult> MoPhongLoi()
+        {
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
+
+            var res = await _api.PostAsync("api/system-admin/error-logs/mo-phong?moTa=Mo+phong+ngoai+le+kiem+thu+tu+giao+dien+SystemAdmin", new { });
+            TempData["Info"] = $"GlobalExceptionMiddleware đã tự động bắt lỗi (HTTP 500), ghi vào bảng system_error_log và tệp error-{DateTime.Now:yyyy-MM-dd}.log. Phản hồi chuẩn hóa: {res.ThongBao}";
+            return RedirectToAction(nameof(ErrorLogs));
+        }
+
+        // 4b. Mục 3 — Nhật ký Hoạt động người dùng (User Activity Log — lọc hành động, từ khóa, khoảng ngày)
+        [HttpGet]
+        public async Task<IActionResult> NhatKyHeThong(
+            string? hanhDong = null,
+            string? tuKhoa = null,
+            string? tuNgay = null,
+            string? denNgay = null,
+            int soLuong = 200)
+        {
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
+
+            if (soLuong <= 0 || soLuong > 500) soLuong = 200;
             var qs = new List<string> { $"soLuong={soLuong}" };
             if (!string.IsNullOrWhiteSpace(hanhDong))
                 qs.Add($"hanhDong={Uri.EscapeDataString(hanhDong.Trim())}");
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+                qs.Add($"tuKhoa={Uri.EscapeDataString(tuKhoa.Trim())}");
+            if (!string.IsNullOrWhiteSpace(tuNgay))
+                qs.Add($"tuNgay={Uri.EscapeDataString(tuNgay.Trim())}");
+            if (!string.IsNullOrWhiteSpace(denNgay))
+                qs.Add($"denNgay={Uri.EscapeDataString(denNgay.Trim())}");
 
-            var res = await _api.GetAsync<List<NhatKyHeThongDTO>>($"api/NguoiDung/admin/nhat-ky-he-thong?{string.Join("&", qs)}");
+            var res = await _api.GetAsync<List<NhatKyHeThongDTO>>($"api/system-admin/nhat-ky-he-thong?{string.Join("&", qs)}");
             if (!res.ThanhCong)
                 TempData["Error"] = res.ThongBao;
 
             ViewBag.HanhDong = hanhDong;
+            ViewBag.TuKhoa = tuKhoa;
+            ViewBag.TuNgay = tuNgay;
+            ViewBag.DenNgay = denNgay;
             ViewBag.SoLuong = soLuong;
             return View(res.DuLieu ?? new List<NhatKyHeThongDTO>());
         }
 
-        // 4. Lịch sử Email SMTP
+        // 4d. Phần 4 — Duyệt, xem trước & tải về tệp .log rolling theo ngày trên server
         [HttpGet]
-        public async Task<IActionResult> LichSuEmail(string? loaiEmail = null, int soLuong = 100)
+        public async Task<IActionResult> LogFiles(string? loaiLog = null, string? previewFile = null)
         {
-            var (_, redirect) = KiemTraQuyenAdmin();
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
             if (redirect != null) return redirect;
 
-            var qs = new List<string> { $"soLuong={soLuong}" };
-            if (!string.IsNullOrWhiteSpace(loaiEmail))
-                qs.Add($"loaiEmail={Uri.EscapeDataString(loaiEmail.Trim())}");
+            string endpoint = string.IsNullOrWhiteSpace(loaiLog)
+                ? "api/system-admin/log-files"
+                : $"api/system-admin/log-files?loaiLog={Uri.EscapeDataString(loaiLog.Trim())}";
 
-            var res = await _api.GetAsync<List<LichSuEmailDTO>>($"api/NguoiDung/admin/lich-su-email?{string.Join("&", qs)}");
-            if (!res.ThanhCong)
-                TempData["Error"] = res.ThongBao;
+            var listRes = await _api.GetAsync<List<LogFileInfoDTO>>(endpoint);
+            if (!listRes.ThanhCong)
+                TempData["Error"] = listRes.ThongBao;
 
-            ViewBag.LoaiEmail = loaiEmail;
-            ViewBag.SoLuong = soLuong;
-            return View(res.DuLieu ?? new List<LichSuEmailDTO>());
+            var files = listRes.DuLieu ?? new List<LogFileInfoDTO>();
+            LogFilePreviewDTO? preview = null;
+
+            string? targetPreview = !string.IsNullOrWhiteSpace(previewFile)
+                ? previewFile.Trim()
+                : files.FirstOrDefault()?.TenFile;
+
+            if (!string.IsNullOrWhiteSpace(targetPreview))
+            {
+                var prevRes = await _api.GetAsync<LogFilePreviewDTO>(
+                    $"api/system-admin/log-files/{Uri.EscapeDataString(targetPreview)}/preview?soDongCuoi=200");
+                if (prevRes.ThanhCong)
+                    preview = prevRes.DuLieu;
+                else if (!string.IsNullOrWhiteSpace(previewFile))
+                    TempData["Error"] = prevRes.ThongBao;
+            }
+
+            ViewBag.LoaiLog = loaiLog;
+            ViewBag.Preview = preview;
+            return View(files);
         }
 
-        // 4b. B2 (AC-08): Gửi lại Email lỗi trên cùng bản ghi nghiệp vụ
-        [HttpPost]
-        public async Task<IActionResult> GuiLaiEmail(int maEmail, bool dungHopThuGiaLap = false)
+        [HttpGet]
+        public async Task<IActionResult> TaiLogFile(string fileName)
         {
-            var (admin, redirect) = KiemTraQuyenAdmin();
-            if (redirect != null || admin == null) return redirect!;
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
 
-            var res = await _api.PostDataAsync<LichSuEmailDTO>(
-                $"api/NguoiDung/admin/lich-su-email/{maEmail}/gui-lai",
-                new GuiLaiEmailRequestDTO
-                {
-                    NguoiThucHienId = admin.MaNd,
-                    DungHopThuGiaLap = dungHopThuGiaLap
-                });
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                TempData["Error"] = "Thiếu tên tệp .log cần tải về.";
+                return RedirectToAction(nameof(LogFiles));
+            }
 
-            if (!res.ThanhCong)
+            var res = await _api.GetFileAsync($"api/system-admin/log-files/{Uri.EscapeDataString(fileName.Trim())}/download");
+            if (!res.ThanhCong || res.Bytes == null)
             {
                 TempData["Error"] = res.ThongBao;
-            }
-            else if (res.DuLieu?.TrangThaiGui == "Thành công")
-            {
-                TempData["Success"] = res.ThongBao;
-            }
-            else
-            {
-                TempData["Info"] = res.ThongBao;
+                return RedirectToAction(nameof(LogFiles));
             }
 
-            return RedirectToAction(nameof(LichSuEmail));
+            return File(res.Bytes, res.ContentType, res.FileName);
+        }
+
+        // Phần 2 (V3): Lịch sử gửi Email thuộc nghiệp vụ phân công/cấp tài khoản -> chặn khỏi phạm vi System Admin
+        [HttpGet]
+        public IActionResult LichSuEmail(string? loaiEmail = null)
+        {
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
+
+            return RedirectToAction(nameof(Index), new { blocked = "scope" });
+        }
+
+        [HttpPost]
+        public IActionResult GuiLaiEmail(int maEmail, bool dungHopThuGiaLap = false, string? loaiEmail = null)
+        {
+            var (_, redirect) = KiemTraQuyenSystemAdmin();
+            if (redirect != null) return redirect;
+
+            return RedirectToAction(nameof(Index), new { blocked = "scope" });
         }
     }
 }

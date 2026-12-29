@@ -1,0 +1,321 @@
+@model QLCT.Web.Models.RoleDashboardViewModel
+@{
+    ViewData["Title"] = Model.PageTitle;
+    int kpiCol = Model.Kpis.Count switch
+    {
+        <= 2 => 6,
+        3 => 4,
+        _ => 3
+    };
+    int actionCol = Model.QuickActions.Count switch
+    {
+        1 => 12,
+        2 => 6,
+        _ => 4
+    };
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag">
+            <i class="bi @(Model.IsManagerRole ? "bi-award-fill" : "bi-person-workspace")"></i>
+            @Model.HeaderTag
+        </span>
+        <h3 class="fw-bold mb-1">@Model.PageTitle</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">@Model.Subtitle</p>
+    </div>
+    <div class="text-md-end flex-shrink-0">
+        <div class="badge bg-light text-dark px-3 py-2 fw-semibold">
+            <i class="bi bi-shield-check text-primary me-1"></i>@Model.DepartmentName · @Model.RoleBadge
+        </div>
+    </div>
+</div>
+
+<!-- Thông báo rõ phạm vi quyền của Role hiện tại -->
+<div class="alert alert-info d-flex align-items-center gap-2 mb-4 py-2 small">
+    <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
+    <div><strong>Phạm vi màn hình:</strong> @Model.ScopeNotice</div>
+</div>
+
+<!-- Thẻ KPI riêng của từng Role -->
+@if (Model.Kpis.Count > 0)
+{
+    <div class="row g-3 mb-4">
+        @foreach (var kpi in Model.Kpis)
+        {
+            <div class="col-sm-6 col-xl-@kpiCol">
+                <div class="qlct-stat-card @kpi.AccentClass d-flex align-items-center justify-content-between h-100">
+                    <div>
+                        <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">@kpi.Label</div>
+                        <div class="fs-2 fw-bold text-dark mt-1 font-mono-tech">@kpi.Value</div>
+                        <div class="small text-muted">@kpi.SubText</div>
+                    </div>
+                    <span class="qlct-stat-icon @kpi.IconClass">
+                        <i class="bi @kpi.Icon"></i>
+                    </span>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- Các chức năng chính đúng thẩm quyền Role (KHÔNG hiển thị dư) -->
+@if (Model.QuickActions.Count > 0)
+{
+    <div class="row g-3 mb-4">
+        @foreach (var act in Model.QuickActions)
+        {
+            <div class="col-md-@actionCol">
+                <a href="@act.Url" class="poster-action-card">
+                    <div>
+                        <span class="qlct-stat-icon @act.IconClass mb-3"><i class="bi @act.Icon"></i></span>
+                        <h5 class="fw-bold mb-1">@act.Title</h5>
+                        <p class="text-muted small mb-0">@act.Description</p>
+                    </div>
+                    <div class="mt-3 fw-bold small" style="color: var(--qlct-accent);">
+                        @act.ButtonText <i class="bi bi-arrow-right ms-1"></i>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+}
+
+<!-- Khối dữ liệu làm việc trực tiếp chuyên biệt theo RoleKey -->
+@if (Model.RoleKey is "GIAM_DOC" or "TP_TCHC" or "NV_TCHC")
+{
+    <div class="qlct-card overflow-hidden mb-4">
+        <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0">
+                @if (Model.RoleKey == "GIAM_DOC")
+                {
+                    <i class="bi bi-patch-check-fill text-warning me-2"></i><span>Hồ sơ nhân sự đang chờ Giám đốc phê duyệt</span>
+                }
+                else if (Model.RoleKey == "TP_TCHC")
+                {
+                    <i class="bi bi-file-earmark-person-fill text-primary me-2"></i><span>Danh sách hồ sơ trình Giám đốc duyệt gần đây</span>
+                }
+                else
+                {
+                    <i class="bi bi-key-fill text-primary me-2"></i><span>Hồ sơ Giám đốc đã phê duyệt — Sẵn sàng cấp tài khoản &amp; gửi Email</span>
+                }
+            </h6>
+            <a href="@(Model.RoleKey == "GIAM_DOC" ? "/NhanSu/DuyetHoSo" : "/NhanSu/TrinhDuyetHoSo")" class="btn btn-outline-primary btn-sm">Xem đầy đủ</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead>
+                    <tr>
+                        <th>Nhân sự</th>
+                        <th>Phòng ban</th>
+                        <th>Vị trí việc làm</th>
+                        <th>Vai trò đề xuất</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.HoSoList.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">Hiện chưa có hồ sơ nào trong danh mục này.</td></tr>
+                    }
+                    @foreach (var hs in Model.HoSoList)
+                    {
+                        <tr>
+                            <td><strong>@hs.HoTen</strong> <span class="text-muted font-mono-tech">(@hs.MaNhanVien)</span></td>
+                            <td>@(hs.TenPhongBan ?? "—")</td>
+                            <td>@(hs.ViTriViecLam ?? hs.ChucDanh)</td>
+                            <td><span class="status-pill status-pill-info">@(hs.TenVaiTroDeXuat ?? (hs.VaiTroDeXuat == 4 ? "Trưởng phòng" : "Nhân viên"))</span></td>
+                            <td><span class="badge bg-primary-subtle text-primary border">@hs.TrangThaiDuyet</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (Model.RoleKey is "TP_DAUTHAU" or "NV_DAUTHAU")
+{
+    <div class="qlct-card overflow-hidden mb-4">
+        <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-briefcase-fill text-primary me-2"></i>
+                @(Model.RoleKey == "TP_DAUTHAU" ? "Gói thầu cần Trưởng phòng quản lý & Đóng gói chuyển Thi công" : "Danh sách gói thầu đang soạn thảo / theo dõi")
+            </h6>
+            <a href="/DauThau" class="btn btn-outline-primary btn-sm">Mở toàn bộ</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã gói thầu</th>
+                        <th>Tên gói thầu &amp; Chủ đầu tư</th>
+                        <th class="text-end">Giá dự thầu (VNĐ)</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.DauThauList.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">Chưa có gói thầu nào.</td></tr>
+                    }
+                    @foreach (var dt in Model.DauThauList)
+                    {
+                        <tr>
+                            <td><span class="badge bg-dark font-mono-tech">@dt.MaGoiThau</span></td>
+                            <td><strong>@dt.TenGoiThau</strong><div class="text-muted">@dt.ChuDauTu</div></td>
+                            <td class="text-end font-mono-tech fw-semibold">@dt.GiaDuThau.ToString("N0")</td>
+                            <td><span class="status-pill status-pill-info">@dt.TrangThai</span></td>
+                            <td class="text-end">
+                                <a href="/DauThau" class="btn btn-outline-primary btn-sm">
+                                    @(Model.RoleKey == "TP_DAUTHAU" && dt.TrangThai == "Trúng thầu" ? "Đi tới Đóng gói" : "Chi tiết / Sửa")
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (Model.RoleKey == "NV_THICONG")
+{
+    <div class="qlct-card overflow-hidden mb-4">
+        <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0"><i class="bi bi-easel2-fill text-primary me-2"></i>Công trình tôi đang được phân công</h6>
+            <a href="/DuAnCuaToi" class="btn btn-outline-primary btn-sm">Mở Công trình của tôi</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã CT</th>
+                        <th>Tên công trình</th>
+                        <th>Vai trò được giao</th>
+                        <th>Tiến độ</th>
+                        <th class="text-end">Tác nghiệp nhanh</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.DuAnCuaToiList.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">Bạn chưa được phân công vào công trình nào.</td></tr>
+                    }
+                    @foreach (var d in Model.DuAnCuaToiList)
+                    {
+                        <tr>
+                            <td><span class="badge bg-dark font-mono-tech">@d.MaCt</span></td>
+                            <td><strong>@d.TenCongTrinh</strong></td>
+                            <td><span class="status-pill status-pill-info">@d.VaiTroTrongCt</span></td>
+                            <td class="fw-bold font-mono-tech">@d.TienDoHienTai.ToString("0.#")%</td>
+                            <td class="text-end text-nowrap">
+                                <a href="/NhatKy/Create?maCt=@d.MaCt" class="btn btn-success btn-sm"><i class="bi bi-journal-plus me-1"></i>Ghi NK</a>
+                                <a href="/VatTu/Create?maCt=@d.MaCt" class="btn btn-outline-primary btn-sm ms-1"><i class="bi bi-box-seam me-1"></i>Phiếu VT</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (Model.RoleKey is "TP_THICONG" or "GIAM_DOC" or "NV_KETOAN" && Model.CongTrinhList.Count > 0)
+{
+    <div class="qlct-card overflow-hidden mb-4">
+        <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-buildings-fill text-primary me-2"></i>
+                @(Model.RoleKey == "TP_THICONG" ? "Danh sách Công trình trúng thầu & triển khai" : Model.RoleKey == "NV_KETOAN" ? "Công trình đối soát (Chỉ đọc)" : "Giám sát Công trình tiêu biểu")
+            </h6>
+            <a href="/CongTrinh" class="btn btn-outline-primary btn-sm">Xem tất cả</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã CT</th>
+                        <th>Tên công trình &amp; Chủ đầu tư</th>
+                        <th class="text-end">Giá trị HĐ (VNĐ)</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ct in Model.CongTrinhList)
+                    {
+                        <tr>
+                            <td><span class="badge bg-dark font-mono-tech">@ct.MaCt</span></td>
+                            <td><strong>@ct.TenCongTrinh</strong><div class="text-muted">@ct.ChuDauTu</div></td>
+                            <td class="text-end font-mono-tech fw-semibold">@ct.GiaTriHopDong.ToString("N0")</td>
+                            <td><span class="status-pill status-pill-info">@ct.TrangThai</span></td>
+                            <td class="text-end text-nowrap">
+                                <a href="/CongTrinh/Details/@ct.MaCt" class="btn btn-outline-secondary btn-sm">Chi tiết</a>
+                                @if (Model.RoleKey == "TP_THICONG")
+                                {
+                                    <a href="/PhanCong?maCt=@ct.MaCt" class="btn btn-primary btn-sm ms-1">Phân công</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (Model.RoleKey is "TP_VATTU" or "NV_VATTU" or "TP_KETOAN" or "NV_KETOAN")
+{
+    <div class="qlct-card overflow-hidden">
+        <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-box-seam-fill text-primary me-2"></i>
+                @(Model.RoleKey switch
+                {
+                    "TP_VATTU" => "Phiếu vật tư chờ Trưởng phòng Vật tư phê duyệt chuyển Kế toán",
+                    "NV_VATTU" => "Phiếu đề xuất vật tư mới tiếp nhận từ Thi công (Kiểm tra)",
+                    "TP_KETOAN" => "Phiếu vật tư chờ Trưởng phòng Kế toán phê duyệt tài chính",
+                    _ => "Danh sách Phiếu vật tư đối soát (Chỉ đọc)"
+                })
+            </h6>
+            <a href="/VatTu" class="btn btn-outline-primary btn-sm">Xem toàn bộ</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã phiếu</th>
+                        <th>Công trình</th>
+                        <th>Người lập</th>
+                        <th>Ngày lập</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.PhieuVatTuList.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Hiện không có phiếu vật tư nào cần xử lý.</td></tr>
+                    }
+                    @foreach (var vt in Model.PhieuVatTuList)
+                    {
+                        <tr>
+                            <td class="fw-bold font-mono-tech">#@vt.MaPhieu</td>
+                            <td><span class="badge bg-secondary">@vt.MaCt</span></td>
+                            <td>@vt.TenNguoiYeuCau</td>
+                            <td>@vt.NgayLap.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td><span class="status-pill status-pill-warning">@vt.TrangThaiDuyet</span></td>
+                            <td class="text-end">
+                                <a href="/VatTu/Details/@vt.MaPhieu" class="btn btn-outline-primary btn-sm">
+                                    @(Model.RoleKey is "TP_VATTU" or "TP_KETOAN" ? "Xem & Phê duyệt" : "Xem chi tiết")
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

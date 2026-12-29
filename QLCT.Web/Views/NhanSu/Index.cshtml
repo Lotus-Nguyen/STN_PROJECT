@@ -4,7 +4,8 @@
 @{
     ViewData["Title"] = "Quản lý Hồ sơ Nhân sự";
     var currentUser = SessionHelper.GetUser(Context.Session);
-    bool laAdminUser = SessionHelper.IsAdmin(currentUser);
+    bool laGiamDocUser = SessionHelper.IsGiamDoc(currentUser);
+    bool xemToanCongTy = laGiamDocUser || SessionHelper.IsDepartment(currentUser, "PNS");
     var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
     int? maPhongBan = ViewBag.MaPhongBan as int?;
     string? trangThai = ViewBag.TrangThai as string;
@@ -13,13 +14,26 @@
 
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
-        <span class="qlct-header-tag"><i class="bi bi-people-fill"></i> Quản lý Hồ sơ Nhân sự (FR-03)</span>
-        <h3 class="fw-bold mb-1">Danh sách Hồ sơ Nhân sự theo Đơn vị</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">Manager lập và cập nhật hồ sơ lý lịch nhân sự (Trưởng phòng / Nhân viên); Quản trị hệ thống (Admin) sẽ cấp &amp; kiểm soát tài khoản đăng nhập (FR-02).</p>
+        <span class="qlct-header-tag"><i class="bi bi-people-fill"></i> Nhánh Nghiệp vụ — @(xemToanCongTy ? "Phạm vi Toàn công ty" : $"Phạm vi {currentUser?.TenPhongBan ?? "Phòng ban"}")</span>
+        <h3 class="fw-bold mb-1">Danh sách Hồ sơ Nhân sự &amp; Khởi tạo Tài khoản</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            @(laGiamDocUser
+                ? "Giám đốc có toàn quyền xem 5 phòng ban, tạo tài khoản tinh gọn cho Manager/Nhân viên (chọn phòng ban qua Combobox) và quản trị trạng thái tài khoản."
+                : "Manager quản lý nhân sự trong phạm vi phòng ban được giao và có thể tạo tài khoản tinh gọn cho Nhân viên thuộc đúng phòng mình.")
+        </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a asp-action="Create" class="btn btn-amber px-4">
-            <i class="bi bi-person-plus-fill me-1"></i>Lập hồ sơ nhân sự mới
+        <a asp-action="TheoDoiCongTrinh" class="btn btn-outline-light px-3">
+            <i class="bi bi-person-lines-fill me-1"></i>Theo dõi NS Công trình
+        </a>
+        <a asp-action="DuyetHoSo" class="btn btn-success px-3">
+            <i class="bi bi-patch-check-fill me-1"></i>Duyệt hồ sơ tự khai
+        </a>
+        <a asp-action="TaoTaiKhoanTinhGon" class="btn btn-amber px-4">
+            <i class="bi bi-person-plus-fill me-1"></i>Tạo tài khoản tinh gọn
+        </a>
+        <a asp-action="Create" class="btn btn-outline-light px-3">
+            <i class="bi bi-file-earmark-person me-1"></i>Lập hồ sơ lý lịch
         </a>
         <a asp-controller="PhanCong" asp-action="Index" class="btn btn-outline-light px-3">
             <i class="bi bi-person-check-fill me-1"></i>Phân công dự án
@@ -92,7 +106,9 @@
                     string tkPill = hs.TrangThaiTaiKhoan == "Hoạt động" ? "status-pill-success"
                         : (hs.TrangThaiTaiKhoan == "Tạm khóa" || !hs.DaCoTaiKhoan) ? "status-pill-warning" : "status-pill-danger";
                     string capBacPill = hs.CapBac is "Ban Giám đốc" or "Trưởng phòng" ? "status-pill-warning" : "status-pill-dark";
-                    bool laAdmin = string.Equals(hs.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase);
+                    bool laAdmin = string.Equals(hs.TenVaiTro, "SystemAdmin", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(hs.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(hs.TenVaiTro, "GiamDoc", StringComparison.OrdinalIgnoreCase);
 
                     <tr>
                         <td class="fw-bold">@hs.MaNhanVien</td>
@@ -124,19 +140,26 @@
                                 <span class="text-muted small fst-italic">Chờ Admin cấp tài khoản</span>
                             }
                         </td>
-                        <td><span class="status-pill @hsPill">@hs.TrangThai</span></td>
+                        <td>
+                            <span class="status-pill @hsPill">@hs.TrangThai</span>
+                            <div class="mt-1 d-flex flex-wrap align-items-center gap-1">
+                                <span class="badge @(hs.TrangThaiDuyet == "Chính thức" ? "bg-success-subtle text-success" : hs.TrangThaiDuyet == "Nháp" ? "bg-secondary-subtle text-dark" : hs.TrangThaiDuyet == "Chờ duyệt" ? "bg-warning-subtle text-dark" : "bg-danger-subtle text-danger") border">
+                                    Duyệt: @hs.TrangThaiDuyet
+                                </span>
+                                @if (!string.IsNullOrWhiteSpace(hs.DuongDanCv))
+                                {
+                                    <a asp-action="TaiCv" asp-route-id="@hs.MaHs" class="badge bg-primary-subtle text-primary border text-decoration-none" title="Tải CV đính kèm">
+                                        <i class="bi bi-paperclip"></i> CV
+                                    </a>
+                                }
+                            </div>
+                        </td>
                         <td><span class="status-pill @tkPill">@hs.TrangThaiTaiKhoan</span></td>
                         <td class="text-end text-nowrap">
                             <a asp-action="Edit" asp-route-id="@hs.MaHs" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-pencil-square me-1"></i>Chi tiết / Sửa
                             </a>
-                            @if (laAdminUser && !hs.DaCoTaiKhoan)
-                            {
-                                <a asp-controller="Admin" asp-action="QuanLyTaiKhoan" class="btn btn-outline-warning btn-sm ms-1">
-                                    <i class="bi bi-key-fill me-1"></i>Cấp TK
-                                </a>
-                            }
-                            else if (laAdminUser && !laAdmin && hs.DaCoTaiKhoan)
+                            @if (laGiamDocUser && !laAdmin && hs.DaCoTaiKhoan)
                             {
                                 @if (hs.TrangThaiTaiKhoan == "Hoạt động")
                                 {

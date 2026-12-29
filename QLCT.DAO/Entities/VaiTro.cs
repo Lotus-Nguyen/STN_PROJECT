@@ -9,6 +9,10 @@ public partial class VaiTro
 
     public string TenVaiTro { get; set; } = null!;
 
+    public string? TenHienThi { get; set; }
+
+    public string NhanhQuyen { get; set; } = "NghiepVu";
+
     public string? MoTa { get; set; }
 
     public virtual ICollection<NguoiDung> NguoiDungs { get; set; } = new List<NguoiDung>();

@@ -9,9 +9,9 @@ namespace QLCT.DAO
 {
     public class CongTrinhDAO
     {
-        private readonly ProjectQlcongTrinhLtcsdlContext _context;
+        private readonly ProjectQlcongTrinhSTNContext _context;
 
-        public CongTrinhDAO(ProjectQlcongTrinhLtcsdlContext context)
+        public CongTrinhDAO(ProjectQlcongTrinhSTNContext context)
         {
             _context = context;
         }
@@ -50,7 +50,8 @@ namespace QLCT.DAO
                     TomLuoc = ct.TomLuoc,
                     NguoiTaoId = ct.NguoiTaoId,
                     NguoiQuanLyId = ct.NguoiQuanLyId,
-                    TenNguoiQuanLy = ct.NguoiQuanLy != null ? ct.NguoiQuanLy.HoTen : null
+                    TenNguoiQuanLy = ct.NguoiQuanLy != null ? ct.NguoiQuanLy.HoTen : null,
+                    MaGoiThau = ct.MaGoiThau
                 })
                 .ToList();
         }
@@ -77,7 +78,8 @@ namespace QLCT.DAO
                     TomLuoc = ct.TomLuoc,
                     NguoiTaoId = ct.NguoiTaoId,
                     NguoiQuanLyId = ct.NguoiQuanLyId,
-                    TenNguoiQuanLy = ct.NguoiQuanLy != null ? ct.NguoiQuanLy.HoTen : null
+                    TenNguoiQuanLy = ct.NguoiQuanLy != null ? ct.NguoiQuanLy.HoTen : null,
+                    MaGoiThau = ct.MaGoiThau
                 })
                 .FirstOrDefault();
         }

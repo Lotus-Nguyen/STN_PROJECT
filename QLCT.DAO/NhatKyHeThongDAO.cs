@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using QLCT.DAO.Entities;
+using QLCT.DAO.Logging;
 using QLCT.DTO;
 
 namespace QLCT.DAO
@@ -13,9 +14,9 @@ namespace QLCT.DAO
     /// </summary>
     public class NhatKyHeThongDAO
     {
-        private readonly ProjectQlcongTrinhLtcsdlContext _context;
+        private readonly ProjectQlcongTrinhSTNContext _context;
 
-        public NhatKyHeThongDAO(ProjectQlcongTrinhLtcsdlContext context)
+        public NhatKyHeThongDAO(ProjectQlcongTrinhSTNContext context)
         {
             _context = context;
         }
@@ -44,13 +45,26 @@ namespace QLCT.DAO
 
             _context.NhatKyHeThongs.Add(entity);
             _context.SaveChanges();
+
+            // Phần 4: Ghi đồng thời ra file .log rolling theo ngày trên server (Logs/activity-yyyy-MM-dd.log)
+            RollingFileLogService.WriteActivity(
+                nguoiThucHienId,
+                hanhDong,
+                doiTuong,
+                doiTuongId,
+                moTa,
+                duLieuCu,
+                duLieuMoi);
         }
 
-        // 2. Truy vấn danh sách nhật ký hệ thống (mới nhất lên đầu)
+        // 2. Truy vấn danh sách nhật ký hệ thống (mới nhất lên đầu, hỗ trợ lọc hành động, người dùng, từ khóa & khoảng ngày)
         public List<NhatKyHeThongDTO> LayDanhSachNhatKy(
             string? hanhDong = null,
             int? nguoiThucHienId = null,
-            int soLuong = 100)
+            int soLuong = 100,
+            string? tuKhoa = null,
+            DateTime? tuNgay = null,
+            DateTime? denNgay = null)
         {
             if (soLuong <= 0) soLuong = 100;
             if (soLuong > 500) soLuong = 500;
@@ -68,6 +82,29 @@ namespace QLCT.DAO
             if (nguoiThucHienId.HasValue)
             {
                 query = query.Where(nk => nk.NguoiThucHienId == nguoiThucHienId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+            {
+                string kw = tuKhoa.Trim().ToLower();
+                query = query.Where(nk =>
+                    nk.HanhDong.ToLower().Contains(kw) ||
+                    nk.DoiTuong.ToLower().Contains(kw) ||
+                    (nk.MoTa != null && nk.MoTa.ToLower().Contains(kw)) ||
+                    (nk.NguoiThucHien != null &&
+                        (nk.NguoiThucHien.HoTen.ToLower().Contains(kw) || nk.NguoiThucHien.TenDangNhap.ToLower().Contains(kw))));
+            }
+
+            if (tuNgay.HasValue)
+            {
+                var start = DateTime.SpecifyKind(tuNgay.Value.Date, DateTimeKind.Unspecified);
+                query = query.Where(nk => nk.ThoiGian >= start);
+            }
+
+            if (denNgay.HasValue)
+            {
+                var endExclusive = DateTime.SpecifyKind(denNgay.Value.Date.AddDays(1), DateTimeKind.Unspecified);
+                query = query.Where(nk => nk.ThoiGian < endExclusive);
             }
 
             return query

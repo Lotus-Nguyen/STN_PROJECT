@@ -1,0 +1,115 @@
+@model QLCT.Web.Models.AdminKhoiTaoGiamDocViewModel
+@{
+    ViewData["Title"] = "Khởi tạo Tài khoản Giám đốc";
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-person-badge-fill"></i> Mục 1 — Nhánh Kỹ thuật</span>
+        <h3 class="fw-bold mb-1">Khởi tạo Tài khoản Giám đốc Ban đầu</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Tài khoản Giám đốc chỉ được khởi tạo <strong>duy nhất 1 lần</strong> và tồn tại cố định — sau khi tạo, System Admin không thể sửa vai trò, khóa hoặc thu hồi.
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-light btn-sm px-3">
+        <i class="bi bi-arrow-left me-1"></i>Về Tổng quan
+    </a>
+</div>
+
+@if (Model.DaKhoiTao && Model.TaiKhoanGiamDoc != null)
+{
+    var gd = Model.TaiKhoanGiamDoc;
+    <div class="qlct-card p-4 border-start border-success border-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <span class="qlct-stat-icon icon-green"><i class="bi bi-shield-fill-check"></i></span>
+            <div>
+                <h5 class="fw-bold mb-0 text-success">Tài khoản Giám đốc cố định đã được khởi tạo</h5>
+                <div class="small text-muted">Được bảo vệ 3 lớp (Giao diện + BUS/API + PostgreSQL Trigger <code>trg_bao_ve_tai_khoan_co_dinh</code>).</div>
+            </div>
+        </div>
+
+        <div class="row g-3 mt-1">
+            <div class="col-md-4">
+                <div class="small text-muted">Họ tên Giám đốc</div>
+                <div class="fw-bold">@gd.HoTen</div>
+            </div>
+            <div class="col-md-4">
+                <div class="small text-muted">Tên đăng nhập</div>
+                <div><code>@gd.TenDangNhap</code></div>
+            </div>
+            <div class="col-md-4">
+                <div class="small text-muted">Email doanh nghiệp</div>
+                <div>@gd.Email</div>
+            </div>
+            <div class="col-md-4">
+                <div class="small text-muted">Vai trò &amp; Nhánh quyền</div>
+                <div>
+                    <span class="status-pill status-pill-warning">@gd.TenVaiTro</span>
+                    <span class="badge bg-light text-dark border ms-1">@gd.NhanhQuyen</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="small text-muted">Trạng thái bảo vệ</div>
+                <div>
+                    <span class="badge bg-warning-subtle text-dark border border-warning"><i class="bi bi-lock-fill me-1"></i>Tài khoản cố định</span>
+                    <span class="badge bg-success-subtle text-success border ms-1">@gd.TrangThai</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="small text-muted">Bảo mật mật khẩu</div>
+                <div class="small fw-semibold text-success">
+                    <i class="bi bi-key-fill me-1"></i>Băm một chiều PBKDF2 (không hiển thị mật khẩu rõ)
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-info small mt-4 mb-0">
+            <i class="bi bi-info-circle-fill me-1"></i>
+            Nếu Giám đốc quên mật khẩu, vui lòng sử dụng chức năng <strong>Quên mật khẩu qua Email</strong> ngay tại màn hình Đăng nhập (System Admin không giữ mật khẩu dạng rõ).
+        </div>
+    </div>
+}
+else
+{
+    <div class="qlct-card p-4" style="max-width: 720px;">
+        <h5 class="fw-bold mb-3"><i class="bi bi-person-plus-fill me-2" style="color: var(--qlct-accent);"></i>Thông tin khởi tạo Giám đốc công ty</h5>
+        <form asp-action="KhoiTaoGiamDoc" method="post">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold small">Họ và tên Giám đốc <span class="text-danger">*</span></label>
+                    <input asp-for="Form.HoTen" class="form-control" placeholder="VD: Nguyễn Minh Giám Đốc" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold small">Tên đăng nhập <span class="text-danger">*</span></label>
+                    <input asp-for="Form.TenDangNhap" class="form-control" placeholder="VD: giamdoc" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold small">Email nhận thông báo &amp; khôi phục mật khẩu <span class="text-danger">*</span></label>
+                    <input asp-for="Form.Email" type="email" class="form-control" placeholder="VD: giamdoc@saotrungnam.vn" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold small">Mật khẩu ban đầu (tùy chọn)</label>
+                    <input asp-for="Form.MatKhau" type="password" class="form-control" placeholder="Bỏ trống để hệ thống tự sinh mật khẩu mạnh" />
+                    <div class="form-text">Mật khẩu luôn được băm một chiều <code>PBKDF2</code>, không lưu dạng chữ thường.</div>
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input asp-for="Form.GuiEmailThongBao" class="form-check-input" type="checkbox" />
+                        <label asp-for="Form.GuiEmailThongBao" class="form-check-label small">
+                            Gửi email thông báo tài khoản đăng nhập tới hộp thư Giám đốc
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="alert alert-warning small mt-3 mb-3">
+                <i class="bi bi-shield-exclamation me-1"></i>
+                <strong>Lưu ý:</strong> Sau khi bấm khởi tạo, tài khoản Giám đốc sẽ được gắn cờ <code>la_tai_khoan_co_dinh = TRUE</code> và không thể bị System Admin thu hồi, khóa hay thay đổi vai trò.
+            </div>
+
+            <button type="submit" class="btn btn-amber px-4">
+                <i class="bi bi-check2-circle me-1"></i>Khởi tạo tài khoản Giám đốc cố định
+            </button>
+        </form>
+    </div>
+}

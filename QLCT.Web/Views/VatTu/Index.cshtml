@@ -4,7 +4,7 @@
 @{
     ViewData["Title"] = "Phiếu Yêu cầu Vật tư";
     var currentUser = SessionHelper.GetUser(Context.Session);
-    bool coQuyenLap = currentUser != null && !SessionHelper.IsPhongVatTu(currentUser);
+    bool coQuyenLap = currentUser != null && (SessionHelper.IsGiamDoc(currentUser) || SessionHelper.IsPhongThiCong(currentUser));
     var dsCongTrinh = ViewBag.DanhSachCongTrinh as List<CongTrinhDTO> ?? new List<CongTrinhDTO>();
     string selectedMaCt = ViewBag.MaCt as string ?? "";
     string selectedTrangThai = ViewBag.TrangThai as string ?? "";
@@ -31,8 +31,9 @@
     <div class="col-md-3">
         <select name="trangThai" class="form-select form-select-sm">
             <option value="">-- Tất cả trạng thái --</option>
-            <option value="Chờ duyệt" selected="@(selectedTrangThai == "Chờ duyệt")">Chờ duyệt</option>
-            <option value="Đã duyệt" selected="@(selectedTrangThai == "Đã duyệt")">Đã duyệt</option>
+            <option value="Chờ duyệt" selected="@(selectedTrangThai == "Chờ duyệt")">Chờ Vật tư duyệt (Chờ duyệt)</option>
+            <option value="Chờ Kế toán duyệt" selected="@(selectedTrangThai == "Chờ Kế toán duyệt")">Chờ Kế toán duyệt tài chính</option>
+            <option value="Đã duyệt" selected="@(selectedTrangThai == "Đã duyệt")">Đã duyệt (Cho mua hàng)</option>
             <option value="Từ chối" selected="@(selectedTrangThai == "Từ chối")">Từ chối</option>
         </select>
     </div>
@@ -69,9 +70,13 @@
                 }
                 @foreach (var item in Model)
                 {
-                    string badgeClass = item.TrangThaiDuyet == "Đã duyệt"
-                        ? "bg-success"
-                        : (item.TrangThaiDuyet == "Từ chối" ? "bg-danger" : "bg-warning text-dark");
+                    string badgeClass = item.TrangThaiDuyet switch
+                    {
+                        "Đã duyệt" => "bg-success",
+                        "Chờ Kế toán duyệt" => "bg-info text-dark",
+                        "Từ chối" => "bg-danger",
+                        _ => "bg-warning text-dark"
+                    };
                     <tr>
                         <td class="fw-bold">#@item.MaPhieu</td>
                         <td><span class="badge bg-secondary">@item.MaCt</span></td>

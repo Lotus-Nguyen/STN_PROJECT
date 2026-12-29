@@ -64,30 +64,32 @@ namespace QLCT.BUS
             if (nguoiThucHien == null || nguoiThucHien.TrangThai != "Hoạt động")
                 return (false, "Tài khoản người thực hiện phân công không hợp lệ hoặc đã bị khóa.", null, null, false);
 
-            bool callerLaAdmin = _nguoiDungDao.LaAdmin(nguoiThucHien.MaNd);
+            bool callerLaGiamDoc = _nguoiDungDao.LaQuanTriNghiepVuCaoNhat(nguoiThucHien.MaNd);
             bool callerLaManager = string.Equals(nguoiThucHien.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase);
 
-            if (!callerLaAdmin && !callerLaManager)
-                return (false, "Chỉ Quản trị hệ thống (Admin) hoặc Manager phụ trách mới có quyền phân công nhân sự vào dự án (FR-05).", null, null, false);
+            if (!callerLaGiamDoc && !callerLaManager)
+                return (false, "Chỉ Giám đốc hoặc Manager phụ trách mới có quyền phân công nhân sự vào dự án (FR-05).", null, null, false);
 
-            if (!callerLaAdmin)
+            if (!callerLaGiamDoc)
             {
                 if (!congTrinh.NguoiQuanLyId.HasValue || congTrinh.NguoiQuanLyId.Value != nguoiThucHien.MaNd)
-                    return (false, $"Dự án [{congTrinh.MaCt}] nằm ngoài phạm vi quản lý được giao cho bạn (AC-05). Chỉ Admin hoặc Manager phụ trách dự án này mới được phân công.", null, null, false);
+                    return (false, $"Dự án [{congTrinh.MaCt}] nằm ngoài phạm vi quản lý được giao cho bạn (AC-05). Chỉ Giám đốc hoặc Manager phụ trách dự án này mới được phân công.", null, null, false);
 
-                if (string.Equals(nguoiDung.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase) ||
+                if (string.Equals(nguoiDung.TenVaiTro, "SystemAdmin", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(nguoiDung.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(nguoiDung.TenVaiTro, "GiamDoc", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(nguoiDung.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase))
                 {
-                    return (false, "Manager chỉ được phân công nhân sự cấp dưới (User), không được gán quyền dự án cho tài khoản Admin hoặc Manager.", null, null, false);
+                    return (false, "Manager chỉ được phân công nhân sự cấp dưới (NhanVien), không được gán quyền dự án cho tài khoản SystemAdmin, Giám đốc hoặc Manager.", null, null, false);
                 }
 
                 var phanCongHienTai = _dao.LayChiTiet(congTrinh.MaCt, dto.MaNd);
                 if (phanCongHienTai != null &&
                     phanCongHienTai.TrangThai == "Đang tham gia" &&
                     phanCongHienTai.NguoiPhanCongId.HasValue &&
-                    _nguoiDungDao.LaAdmin(phanCongHienTai.NguoiPhanCongId))
+                    (_nguoiDungDao.LaQuanTriNghiepVuCaoNhat(phanCongHienTai.NguoiPhanCongId) || _nguoiDungDao.LaAdmin(phanCongHienTai.NguoiPhanCongId)))
                 {
-                    return (false, "Không thể ghi đè: Nhân sự này đang tham gia dự án theo phân công trực tiếp của Admin (phân cấp Admin > Manager).", null, null, false);
+                    return (false, "Không thể ghi đè: Nhân sự này đang tham gia dự án theo phân công trực tiếp của Giám đốc / cấp trên (Giám đốc > Manager).", null, null, false);
                 }
             }
 
@@ -150,20 +152,20 @@ namespace QLCT.BUS
             if (nguoiThucHien == null || nguoiThucHien.TrangThai != "Hoạt động")
                 return (false, "Tài khoản người thực hiện thu hồi không hợp lệ hoặc đã bị khóa.", null);
 
-            bool callerLaAdmin = _nguoiDungDao.LaAdmin(nguoiThucHien.MaNd);
+            bool callerLaGiamDoc = _nguoiDungDao.LaQuanTriNghiepVuCaoNhat(nguoiThucHien.MaNd);
             bool callerLaManager = string.Equals(nguoiThucHien.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase);
 
-            if (!callerLaAdmin && !callerLaManager)
-                return (false, "Chỉ Quản trị hệ thống (Admin) hoặc Manager phụ trách mới có quyền thu hồi phân công dự án (FR-08).", null);
+            if (!callerLaGiamDoc && !callerLaManager)
+                return (false, "Chỉ Giám đốc hoặc Manager phụ trách mới có quyền thu hồi phân công dự án (FR-08).", null);
 
-            if (!callerLaAdmin)
+            if (!callerLaGiamDoc)
             {
                 var congTrinh = _congTrinhDao.LayTheoMa(dto.MaCt.Trim());
                 if (congTrinh == null || !congTrinh.NguoiQuanLyId.HasValue || congTrinh.NguoiQuanLyId.Value != nguoiThucHien.MaNd)
                     return (false, $"Dự án [{dto.MaCt.Trim()}] nằm ngoài phạm vi quản lý được giao cho bạn (AC-05). Không thể thu hồi quyền nhân sự ở dự án này.", null);
 
-                if (hienTai.NguoiPhanCongId.HasValue && _nguoiDungDao.LaAdmin(hienTai.NguoiPhanCongId))
-                    return (false, "Không thể thu hồi: Quyền tham gia dự án này do Quản trị hệ thống (Admin) trực tiếp cấp. Theo phân cấp Admin > Manager, Manager không được thu hồi quyền do Admin cấp.", null);
+                if (hienTai.NguoiPhanCongId.HasValue && (_nguoiDungDao.LaQuanTriNghiepVuCaoNhat(hienTai.NguoiPhanCongId) || _nguoiDungDao.LaAdmin(hienTai.NguoiPhanCongId)))
+                    return (false, "Không thể thu hồi: Quyền tham gia dự án này do Giám đốc / cấp trên trực tiếp cấp (phân cấp Giám đốc > Manager).", null);
             }
 
             var ketQua = _dao.ThuHoiQuyen(dto);

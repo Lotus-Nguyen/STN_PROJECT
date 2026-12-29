@@ -4,7 +4,10 @@
 @{
     ViewData["Title"] = "Dự án của tôi";
     var user = ViewBag.CurrentUser as NguoiDungResponseDTO;
+    var emptyState = ViewBag.EmptyState as EmptyStateInfoDTO;
     bool laQuanLy = SessionHelper.IsAdminOrManager(user);
+    bool dangBiChanDuLieu = emptyState != null && emptyState.CanChanDuLieuCongTy;
+    bool coEmptyState = emptyState != null && !string.Equals(emptyState.Loai, "NONE", StringComparison.OrdinalIgnoreCase);
 }
 
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
@@ -12,18 +15,36 @@
         <span class="qlct-header-tag"><i class="bi bi-easel2-fill"></i> Không gian làm việc cá nhân</span>
         <h3 class="fw-bold mb-1">Dự án tôi đang tham gia</h3>
         <p class="mb-0 small" style="color: #CBD5E1;">
-            Xin chào <strong class="text-white">@user?.HoTen</strong> @(string.IsNullOrEmpty(user?.ChucDanh) ? "" : $"· {user.ChucDanh}") —
-            Bạn hiện đang có <strong class="text-white">@Model.Count dự án</strong> ở trạng thái <em>Đang tham gia</em>.
+            Xin chào <strong class="text-white">@user?.HoTen</strong> @(string.IsNullOrEmpty(user?.ChucDanh) ? "" : $"· {user.ChucDanh}")
+            @if (dangBiChanDuLieu)
+            {
+                <span> — Hoàn tất và chờ phê duyệt hồ sơ cá nhân để mở khóa không gian công trình.</span>
+            }
+            else
+            {
+                <span> — Bạn hiện đang có <strong class="text-white">@Model.Count dự án</strong> ở trạng thái <em>Đang tham gia</em>.</span>
+            }
         </p>
     </div>
-    <div class="d-flex gap-2">
-        <span class="status-pill status-pill-success px-3 py-2">
-            <i class="bi bi-shield-check"></i> Hiển thị đúng theo quyền được phân công
+    <div class="d-flex flex-wrap gap-2">
+        @if (!SessionHelper.IsAdmin(user))
+        {
+            <a asp-controller="HoSoCuaToi" asp-action="Index" class="btn btn-outline-light btn-sm px-3">
+                <i class="bi bi-person-vcard-fill me-1"></i>Hồ sơ của tôi
+            </a>
+        }
+        <span class="status-pill @(dangBiChanDuLieu ? "status-pill-warning" : "status-pill-success") px-3 py-2">
+            <i class="bi @(dangBiChanDuLieu ? "bi-shield-lock-fill" : "bi-shield-check")"></i>
+            @(dangBiChanDuLieu ? "Chế độ bảo vệ dữ liệu — Hồ sơ chưa Chính thức" : "Hiển thị đúng theo quyền được phân công")
         </span>
     </div>
 </div>
 
-@if (Model.Count == 0)
+@if (dangBiChanDuLieu || (Model.Count == 0 && coEmptyState && !laQuanLy))
+{
+    <partial name="_EmptyStateCard" model="emptyState" />
+}
+else if (Model.Count == 0)
 {
     <div class="qlct-empty-state my-4">
         <div class="mb-3">
@@ -35,15 +56,15 @@
         {
             <h4 class="fw-bold text-dark mb-2">Bạn chưa trực tiếp tham gia dự án nào</h4>
             <p class="text-muted mx-auto mb-4" style="max-width: 560px;">
-                Bạn đang đăng nhập với vai trò <strong>@(SessionHelper.IsAdmin(user) ? "Quản trị hệ thống (Admin)" : "Quản lý (Manager)")</strong> nên mặc định không nằm trong danh sách nhân sự hiện trường của từng công trình.
-                Bạn có thể theo dõi toàn bộ công trình ở mục <strong>Dự án</strong> hoặc tự phân công mình tham gia dự án tại mục <strong>Phân công</strong>.
+                Bạn đang đăng nhập với vai trò <strong>@(SessionHelper.IsGiamDoc(user) ? "Giám đốc (GiamDoc)" : "Trưởng phòng (Manager)")</strong> nên mặc định không nằm trong danh sách nhân sự hiện trường của từng công trình.
+                Bạn có thể theo dõi công trình thuộc phạm vi của mình ở mục <strong>Dự án</strong> hoặc phân công nhân sự tại mục <strong>Phân công</strong>.
             </p>
             <div class="d-flex flex-wrap justify-content-center gap-2">
                 <a asp-controller="PhanCong" asp-action="Index" class="btn btn-navy px-4 py-2">
                     <i class="bi bi-person-check-fill me-1" style="color: var(--qlct-signal);"></i>Đi tới Phân công dự án
                 </a>
                 <a asp-controller="CongTrinh" asp-action="Index" class="btn btn-outline-primary px-4 py-2">
-                    <i class="bi bi-kanban-fill me-1"></i>Xem tất cả Dự án
+                    <i class="bi bi-kanban-fill me-1"></i>Xem Dự án
                 </a>
             </div>
         }
@@ -52,10 +73,10 @@
             <h4 class="fw-bold text-dark mb-2">Bạn chưa có dự án nào đang tham gia</h4>
             <p class="text-muted mx-auto mb-4" style="max-width: 520px;">
                 Hiện tại tài khoản của bạn chưa được phân công vào công trình nào hoặc quyền tham gia ở các dự án trước đã được thu hồi.
-                Khi Manager phân công dự án mới, hệ thống sẽ tự động gửi thông báo qua Email và hiển thị ngay tại đây.
+                Khi Giám đốc / Trưởng phòng phân công dự án mới, hệ thống sẽ tự động gửi thông báo qua Email và hiển thị ngay tại đây.
             </p>
             <div class="small text-muted">
-                <i class="bi bi-info-square-fill me-1" style="color: var(--qlct-accent);"></i>Liên hệ <strong>Trưởng phòng Nhân sự / Manager</strong> nếu bạn cần cấp quyền truy cập dự án.
+                <i class="bi bi-info-square-fill me-1" style="color: var(--qlct-accent);"></i>Liên hệ <strong>Giám đốc / Trưởng phòng</strong> nếu bạn cần cấp quyền truy cập dự án.
             </div>
         }
     </div>

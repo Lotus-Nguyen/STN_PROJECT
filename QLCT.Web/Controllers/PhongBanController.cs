@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using QLCT.DTO;
+using QLCT.Web.Filters;
 using QLCT.Web.Services;
 
 namespace QLCT.Web.Controllers
 {
+    [BlockSystemAdmin]
+    [RequireRoleKeys("GIAM_DOC")]
     public class PhongBanController : Controller
     {
         private readonly ApiService _api;
@@ -47,7 +50,7 @@ namespace QLCT.Web.Controllers
             var (user, redirect) = KiemTraQuyenManager();
             if (redirect != null || user == null) return redirect!;
 
-            var res = await _api.PostAsync($"api/PhongBan?nguoiThucHienId={user.MaNd}", dto);
+            var res = await _api.PostAsync("api/PhongBan", dto);
             TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
             return RedirectToAction(nameof(Index));
         }
@@ -58,7 +61,7 @@ namespace QLCT.Web.Controllers
             var (user, redirect) = KiemTraQuyenManager();
             if (redirect != null || user == null) return redirect!;
 
-            var res = await _api.PutAsync($"api/PhongBan/{id}?nguoiThucHienId={user.MaNd}", dto);
+            var res = await _api.PutAsync($"api/PhongBan/{id}", dto);
             TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
             return RedirectToAction(nameof(Index));
         }
@@ -69,7 +72,7 @@ namespace QLCT.Web.Controllers
             var (user, redirect) = KiemTraQuyenManager();
             if (redirect != null || user == null) return redirect!;
 
-            var res = await _api.DeleteAsync($"api/PhongBan/{id}?nguoiThucHienId={user.MaNd}");
+            var res = await _api.DeleteAsync($"api/PhongBan/{id}");
             TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
             return RedirectToAction(nameof(Index));
         }

@@ -222,32 +222,33 @@ code {
 .qlct-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.6rem;
   font-weight: 800;
   letter-spacing: -0.015em;
   color: #FFFFFF !important;
   text-decoration: none;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .qlct-brand-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--qlct-radius-sm);
   background-color: var(--qlct-accent-bright);
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   flex-shrink: 0;
 }
 
 .qlct-navbar .nav-link {
   color: #CBD5E1 !important;
   font-weight: 600;
-  font-size: 0.87rem;
-  padding: 0.48rem 0.78rem !important;
+  font-size: 0.85rem;
+  padding: 0.44rem 0.68rem !important;
   border-radius: var(--qlct-radius-sm);
   border-bottom: 2px solid transparent;
   white-space: nowrap;
@@ -271,15 +272,45 @@ code {
   gap: 0.55rem;
   background-color: var(--qlct-steel);
   border: 1px solid var(--qlct-steel-700);
-  padding: 0.28rem 0.65rem 0.28rem 0.35rem;
+  padding: 0.3rem 0.65rem 0.3rem 0.4rem;
   border-radius: var(--qlct-radius-sm);
   color: #F8FAFC;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.qlct-user-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.qlct-user-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 185px;
+}
+
+.qlct-user-sub {
+  font-size: 0.69rem;
+  color: #94A3B8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 185px;
 }
 
 .qlct-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
   background-color: var(--qlct-accent-bright);
   color: #FFFFFF;
   font-weight: 800;
@@ -287,17 +318,25 @@ code {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .qlct-role-tag {
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0.16rem 0.45rem;
-  border-radius: 2px;
+  letter-spacing: 0.03em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 3px;
   background-color: var(--qlct-accent-bright);
   color: #FFFFFF;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.qlct-logout-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ---------- Shared Footer ---------- */

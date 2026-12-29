@@ -96,12 +96,15 @@
             <tbody>
                 @foreach (var u in Model.DanhSachTaiKhoan)
                 {
-                    bool laAdminRow = string.Equals(u.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase);
+                    bool laAdminRow = string.Equals(u.TenVaiTro, "SystemAdmin", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(u.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase);
+                    bool laGiamDocRow = string.Equals(u.TenVaiTro, "GiamDoc", StringComparison.OrdinalIgnoreCase);
                     bool laManagerRow = string.Equals(u.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase);
+                    bool laCoDinhRow = u.LaTaiKhoanCoDinh;
                     bool laChinhMinh = currentUser != null && currentUser.MaNd == u.MaNd;
 
                     string rolePill = laAdminRow ? "status-pill-danger"
-                        : laManagerRow ? "status-pill-warning"
+                        : (laGiamDocRow || laManagerRow) ? "status-pill-warning"
                         : "status-pill-info";
 
                     string statusPill = u.TrangThai == "Hoạt động" ? "status-pill-success"
@@ -125,6 +128,10 @@
                             @if (laAdminRow || laChinhMinh)
                             {
                                 <span class="badge bg-light text-secondary border">Tài khoản quản trị gốc</span>
+                            }
+                            else if (laCoDinhRow || laGiamDocRow)
+                            {
+                                <span class="badge bg-warning-subtle text-dark border border-warning">Tài khoản cố định (được bảo vệ)</span>
                             }
                             else
                             {

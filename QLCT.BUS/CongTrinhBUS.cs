@@ -30,8 +30,8 @@ namespace QLCT.BUS
 
         public (bool ThanhCong, string ThongBao) ThemCongTrinh(CongTrinhDTO dto)
         {
-            if (dto.NguoiTaoId.HasValue && !_nguoiDungDao.LaAdmin(dto.NguoiTaoId))
-                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền tạo công trình/dự án mới (FR-04).");
+            if (dto.NguoiTaoId.HasValue && !_nguoiDungDao.LaQuanTriNghiepVuCaoNhat(dto.NguoiTaoId))
+                return (false, "Chỉ Giám đốc mới có thẩm quyền tạo công trình/dự án mới.");
 
             if (string.IsNullOrWhiteSpace(dto.MaCt) || string.IsNullOrWhiteSpace(dto.TenCongTrinh))
                 return (false, "Mã công trình và tên công trình không được để trống.");
@@ -57,8 +57,8 @@ namespace QLCT.BUS
         // FR-04 / AC-03: Chỉ Admin khởi tạo dự án mới (và tùy chọn gán Manager phụ trách phạm vi)
         public (bool ThanhCong, string ThongBao, CongTrinhDTO? DuLieu) KhoiTaoDuAn(KhoiTaoDuAnDTO dto)
         {
-            if (!dto.NguoiTaoId.HasValue || !_nguoiDungDao.LaAdmin(dto.NguoiTaoId))
-                return (false, "Chỉ Quản trị hệ thống (Admin) mới có quyền khởi tạo dự án mới (FR-04).", null);
+            if (!dto.NguoiTaoId.HasValue || !_nguoiDungDao.LaQuanTriNghiepVuCaoNhat(dto.NguoiTaoId))
+                return (false, "Chỉ Giám đốc mới có quyền khởi tạo dự án mới.", null);
 
             if (string.IsNullOrWhiteSpace(dto.MaCt) || string.IsNullOrWhiteSpace(dto.TenCongTrinh))
                 return (false, "Mã dự án và tên dự án không được để trống.", null);
@@ -133,9 +133,11 @@ namespace QLCT.BUS
                 return $"Tài khoản phụ trách '{mgr.HoTen}' đang ở trạng thái '{mgr.TrangThai}', không thể giao quản lý dự án.";
 
             if (!string.Equals(mgr.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(mgr.TenVaiTro, "GiamDoc", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(mgr.TenVaiTro, "SystemAdmin", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(mgr.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase))
             {
-                return $"Tài khoản '{mgr.HoTen}' có vai trò '{mgr.TenVaiTro}', chỉ có thể giao phạm vi quản lý dự án cho tài khoản Manager hoặc Admin.";
+                return $"Tài khoản '{mgr.HoTen}' có vai trò '{mgr.TenVaiTro}', chỉ có thể giao phạm vi quản lý dự án cho tài khoản Manager, Giám đốc hoặc SystemAdmin.";
             }
 
             return null;
@@ -167,6 +169,7 @@ namespace QLCT.BUS
                 return (false, $"Nhân sự có mã '{dto.MaNd}' không tồn tại.");
 
             if (trangThaiNd != "Hoạt động")
+
                 return (false, $"Không thể phân công nhân sự có mã '{dto.MaNd}' vì tài khoản đang ở trạng thái '{trangThaiNd}'.");
 
             if (_dao.KiemTraDaPhanCong(dto.MaCt, dto.MaNd))

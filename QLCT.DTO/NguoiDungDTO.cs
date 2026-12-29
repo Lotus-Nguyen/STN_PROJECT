@@ -22,8 +22,11 @@ namespace QLCT.DTO
         public string? Email { get; set; }
         public int MaVaiTro { get; set; }
         public string TenVaiTro { get; set; } = string.Empty;
+        public string NhanhQuyen { get; set; } = "NghiepVu";
         public string TrangThai { get; set; } = "Hoạt động";
+        public bool LaTaiKhoanCoDinh { get; set; } = false;
         public int? MaPhongBan { get; set; }
+        public string? MaCodePhongBan { get; set; }
         public string? TenPhongBan { get; set; }
         public string? CapBac { get; set; }
         public string? ChucDanh { get; set; }

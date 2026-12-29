@@ -10,9 +10,9 @@ namespace QLCT.DAO
 {
     public class NhatKyDAO
     {
-        private readonly ProjectQlcongTrinhLtcsdlContext _context;
+        private readonly ProjectQlcongTrinhSTNContext _context;
 
-        public NhatKyDAO(ProjectQlcongTrinhLtcsdlContext context)
+        public NhatKyDAO(ProjectQlcongTrinhSTNContext context)
         {
             _context = context;
         }

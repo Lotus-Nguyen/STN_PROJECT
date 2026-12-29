@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 using QLCT.DTO;
+using QLCT.Web.Filters;
 using QLCT.Web.Services;
 
 namespace QLCT.Web.Controllers
 {
+    [BlockSystemAdmin]
     public class DuAnCuaToiController : Controller
     {
         private readonly ApiService _api;
@@ -13,7 +15,7 @@ namespace QLCT.Web.Controllers
             _api = api;
         }
 
-        // 1. Danh sách Dự án đang được phân công của User hiện tại
+        // 1. Không gian cá nhân: kiểm tra trạng thái duyệt hồ sơ trước (Màn hình trống 3 trường hợp, không lộ dữ liệu công ty)
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -21,16 +23,27 @@ namespace QLCT.Web.Controllers
             if (user == null)
                 return RedirectToAction("Login", "Account");
 
-            var res = await _api.GetAsync<List<DuAnCuaToiDTO>>($"api/CongTrinh/cua-toi/{user.MaNd}");
-            if (!res.ThanhCong)
-                TempData["Error"] = res.ThongBao;
+            var meRes = await _api.GetAsync<AuthMeResponseDTO>("api/auth/me");
+            var emptyState = meRes.DuLieu?.EmptyState;
 
             ViewBag.CurrentUser = user;
+            ViewBag.AuthMe = meRes.DuLieu;
+            ViewBag.EmptyState = emptyState;
+
+            // Trường hợp 1 & 2: Hồ sơ đang 'Nháp', 'Chờ duyệt' hoặc 'Từ chối' -> KHÔNG truy vấn hay hiển thị dữ liệu công ty
+            if (emptyState != null && emptyState.CanChanDuLieuCongTy)
+            {
+                return View(new List<DuAnCuaToiDTO>());
+            }
+
+            var res = await _api.GetAsync<List<DuAnCuaToiDTO>>("api/CongTrinh/cua-toi");
+            if (!res.ThanhCong && emptyState?.Loai == "NONE")
+                TempData["Error"] = res.ThongBao;
+
             return View(res.DuLieu ?? new List<DuAnCuaToiDTO>());
         }
 
         // 2. Trang Chi tiết Dự án định dạng Poster cuộn dọc
-        // Kiểm tra chặt: CHỈ cho xem nếu maCt nằm trong danh sách 'Đang tham gia' của chính User
         [HttpGet]
         public async Task<IActionResult> Poster(string id)
         {
@@ -41,7 +54,7 @@ namespace QLCT.Web.Controllers
             if (string.IsNullOrWhiteSpace(id))
                 return RedirectToAction(nameof(Index));
 
-            var res = await _api.GetAsync<List<DuAnCuaToiDTO>>($"api/CongTrinh/cua-toi/{user.MaNd}");
+            var res = await _api.GetAsync<List<DuAnCuaToiDTO>>("api/CongTrinh/cua-toi");
             if (!res.ThanhCong)
             {
                 TempData["Error"] = res.ThongBao;

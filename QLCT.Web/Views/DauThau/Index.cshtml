@@ -1,0 +1,244 @@
+@model List<QLCT.DTO.HoSoDauThauDTO>
+@using QLCT.DTO
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = "Hồ sơ Đấu thầu & Đóng gói chuyển Thi công";
+    bool coQuyenGhi = ViewBag.CoQuyenGhi != null && (bool)ViewBag.CoQuyenGhi;
+    bool coQuyenDongGoi = ViewBag.CoQuyenDongGoi != null && (bool)ViewBag.CoQuyenDongGoi;
+    string? trangThai = ViewBag.TrangThai as string;
+    string? tuKhoa = ViewBag.TuKhoa as string;
+    var dsManager = ViewBag.DanhSachManager as List<NguoiDungResponseDTO> ?? new List<NguoiDungResponseDTO>();
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag">
+            <i class="bi bi-briefcase-fill"></i>
+            Phần 5 — @(coQuyenGhi ? "Phòng Đấu thầu (PDT) / Ban Giám đốc" : "Chế độ Đọc đối soát (Kế toán / Thi công)")
+        </span>
+        <h3 class="fw-bold mb-1">Quản lý Hồ sơ Đấu thầu (Mức khung)</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Quản lý thông tin chung, trạng thái gói thầu và <strong>đóng gói hoàn tất đấu thầu</strong> khi <em>Trúng thầu</em> để chuyển sang Hồ sơ Thi công.
+            <span class="fst-italic">(Chi tiết sheet BOQ/Excel sẽ bổ sung sau khi khảo sát thực tế tại STN.)</span>
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (coQuyenGhi)
+        {
+            <a asp-action="Create" class="btn btn-amber px-4 fw-semibold">
+                <i class="bi bi-plus-circle-fill me-1"></i>Tạo hồ sơ đấu thầu
+            </a>
+        }
+        else
+        {
+            <span class="status-pill status-pill-info px-3 py-2">
+                <i class="bi bi-eye-fill me-1"></i>Quyền Đọc đối soát (Chỉ xem)
+            </span>
+        }
+        <a asp-controller="CongTrinh" asp-action="Index" class="btn btn-outline-light px-3">
+            <i class="bi bi-kanban-fill me-1"></i>Hồ sơ Thi công
+        </a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="qlct-card p-3 mb-3">
+    <form asp-action="Index" method="get" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Trạng thái gói thầu</label>
+            <select name="trangThai" class="form-select form-select-sm">
+                <option value="">-- Tất cả trạng thái --</option>
+                @foreach (var st in new[] { "Đang chuẩn bị", "Đã nộp thầu", "Trúng thầu", "Trượt thầu", "Đã chuyển thi công" })
+                {
+                    <option value="@st" selected="@(trangThai == st)">@st</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold text-muted mb-1">Tìm kiếm</label>
+            <input type="text" name="tuKhoa" value="@tuKhoa" class="form-control form-control-sm"
+                   placeholder="Mã gói thầu, tên gói thầu, chủ đầu tư hoặc mã công trình..." />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-navy btn-sm px-3"><i class="bi bi-search me-1"></i>Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
+        </div>
+    </form>
+</div>
+
+<!-- Table -->
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Mã gói thầu</th>
+                    <th>Tên gói thầu &amp; Chủ đầu tư</th>
+                    <th class="text-end">Giá dự thầu (VNĐ)</th>
+                    <th>Mốc thời gian</th>
+                    <th>Trạng thái</th>
+                    <th>Bàn giao Thi công</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Chưa có hồ sơ đấu thầu nào phù hợp.</td>
+                    </tr>
+                }
+                @foreach (var dt in Model)
+                {
+                    string pill = dt.TrangThai switch
+                    {
+                        "Đã chuyển thi công" => "status-pill-success",
+                        "Trúng thầu" => "status-pill-warning",
+                        "Trượt thầu" => "status-pill-danger",
+                        "Đã nộp thầu" => "status-pill-info",
+                        _ => "status-pill-dark"
+                    };
+                    <tr>
+                        <td><span class="badge bg-dark font-mono-tech px-2 py-1">@dt.MaGoiThau</span></td>
+                        <td>
+                            <div class="fw-bold">@dt.TenGoiThau</div>
+                            <div class="small text-muted">@dt.ChuDauTu @(string.IsNullOrWhiteSpace(dt.DiaDiem) ? "" : $"· {dt.DiaDiem}")</div>
+                        </td>
+                        <td class="text-end fw-semibold font-mono-tech">@dt.GiaDuThau.ToString("N0")</td>
+                        <td class="small">
+                            <div>Mở thầu: <strong>@dt.NgayMoThau.ToString("dd/MM/yyyy")</strong></div>
+                            @if (dt.NgayNopHoSo.HasValue)
+                            {
+                                <div class="text-muted">Nộp HS: @dt.NgayNopHoSo.Value.ToString("dd/MM/yyyy")</div>
+                            }
+                        </td>
+                        <td><span class="status-pill @pill">@dt.TrangThai</span></td>
+                        <td class="small">
+                            @if (!string.IsNullOrWhiteSpace(dt.MaCtChuyenGiao))
+                            {
+                                <a asp-controller="CongTrinh" asp-action="Details" asp-route-id="@dt.MaCtChuyenGiao"
+                                   class="badge bg-success-subtle text-success border text-decoration-none px-2 py-1">
+                                    <i class="bi bi-box-arrow-up-right me-1"></i>CT: @dt.MaCtChuyenGiao
+                                </a>
+                                @if (dt.NgayDongGoi.HasValue)
+                                {
+                                    <div class="text-muted mt-1">@dt.NgayDongGoi.Value.ToString("dd/MM/yyyy HH:mm")</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted fst-italic">Chưa bàn giao</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (coQuyenGhi && dt.TrangThai != "Đã chuyển thi công")
+                            {
+                                <a asp-action="Edit" asp-route-id="@dt.MaGoiThau" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-pencil-square me-1"></i>Cập nhật
+                                </a>
+                                @if (coQuyenDongGoi && dt.TrangThai == "Trúng thầu")
+                                {
+                                    <button type="button" class="btn btn-success btn-sm ms-1"
+                                            data-bs-toggle="modal" data-bs-target="#modalDongGoi"
+                                            data-magt="@dt.MaGoiThau"
+                                            data-tengt="@dt.TenGoiThau"
+                                            data-ngaykc="@(dt.NgayKhoiCongDuKien?.ToString("yyyy-MM-dd") ?? DateTime.Today.AddDays(7).ToString("yyyy-MM-dd"))"
+                                            data-ngayht="@(dt.NgayHoanThanhDuKien?.ToString("yyyy-MM-dd") ?? DateTime.Today.AddMonths(6).ToString("yyyy-MM-dd"))">
+                                        <i class="bi bi-box-seam-fill me-1"></i>Đóng gói → Thi công
+                                    </button>
+                                }
+                            }
+                            else if (!string.IsNullOrWhiteSpace(dt.MaCtChuyenGiao))
+                            {
+                                <a asp-controller="CongTrinh" asp-action="Details" asp-route-id="@dt.MaCtChuyenGiao" class="btn btn-outline-success btn-sm">
+                                    <i class="bi bi-kanban me-1"></i>Xem Công trình
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="badge bg-light text-muted border">Chỉ xem</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (coQuyenDongGoi)
+{
+    <!-- Modal Đóng gói hoàn tất đấu thầu -> tạo Hồ sơ Thi công -->
+    <div class="modal fade" id="modalDongGoi" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content overflow-hidden">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-box-seam-fill me-2"></i>Đóng gói hoàn tất đấu thầu</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form asp-action="DongGoi" method="post">
+                    <div class="modal-body p-4">
+                        <input type="hidden" name="id" id="dgMaGoiThau" />
+                        <p class="small text-muted mb-2">
+                            Hệ thống sẽ tự động <strong>khởi tạo Hồ sơ Công trình</strong> trong bảng <code>cong_trinh</code> và chuyển gói thầu sang trạng thái <strong>Đã chuyển thi công</strong> để Phòng Thi công triển khai.
+                        </p>
+                        <div class="fw-bold mb-3" id="dgTenGoiThau">—</div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Mã công trình chuyển giao (để trống sẽ tự sinh)</label>
+                            <input type="text" name="MaCt" id="dgMaCt" class="form-control" maxlength="20" placeholder="VD: CT_GT202601" />
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Ngày khởi công</label>
+                                <input type="date" name="NgayKhoiCong" id="dgNgayKc" class="form-control" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Hoàn thành dự kiến</label>
+                                <input type="date" name="NgayHoanThanhDuKien" id="dgNgayHt" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Manager phụ trách công trình (Phòng Thi công)</label>
+                            <select name="NguoiQuanLyId" class="form-select">
+                                <option value="">-- Giao sau / Ban Giám đốc phụ trách --</option>
+                                @foreach (var m in dsManager)
+                                {
+                                    <option value="@m.MaNd">@m.HoTen (@m.TenDangNhap · @(m.TenPhongBan ?? "Manager"))</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="form-label small fw-semibold">Ghi chú bàn giao</label>
+                            <textarea name="GhiChu" rows="2" class="form-control" placeholder="VD: Bàn giao hồ sơ trúng thầu và hợp đồng ký kết cho Phòng Thi công."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-success px-4 fw-semibold">Xác nhận Đóng gói &amp; Chuyển giao</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            const modalDg = document.getElementById('modalDongGoi');
+            if (modalDg) {
+                modalDg.addEventListener('show.bs.modal', function (event) {
+                    const btn = event.relatedTarget;
+                    const maGt = btn.getAttribute('data-magt');
+                    document.getElementById('dgMaGoiThau').value = maGt;
+                    document.getElementById('dgTenGoiThau').textContent = maGt + ' — ' + btn.getAttribute('data-tengt');
+                    document.getElementById('dgMaCt').value = 'CT_' + maGt.replace(/[^A-Za-z0-9]/g, '').substring(0, 16);
+                    document.getElementById('dgNgayKc').value = btn.getAttribute('data-ngaykc');
+                    document.getElementById('dgNgayHt').value = btn.getAttribute('data-ngayht');
+                });
+            }
+        </script>
+    }
+}

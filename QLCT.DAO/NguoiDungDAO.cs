@@ -10,9 +10,9 @@ namespace QLCT.DAO
 {
     public class NguoiDungDAO
     {
-        private readonly ProjectQlcongTrinhLtcsdlContext _context;
+        private readonly ProjectQlcongTrinhSTNContext _context;
 
-        public NguoiDungDAO(ProjectQlcongTrinhLtcsdlContext context)
+        public NguoiDungDAO(ProjectQlcongTrinhSTNContext context)
         {
             _context = context;
         }
@@ -46,6 +46,28 @@ namespace QLCT.DAO
         {
             var (user, _) = KiemTraDangNhap(tenDangNhap, matKhau);
             return user;
+        }
+
+        // 2b. Lấy danh sách tài khoản Nhánh Nghiệp vụ (ẩn SystemAdmin, hỗ trợ lọc theo phạm vi phòng ban Data Scope)
+        public List<NguoiDungResponseDTO> LayDanhSachNghiepVu(int? maPhongBanFilter = null)
+        {
+            var query = _context.NguoiDungs
+                .Include(nd => nd.MaVaiTroNavigation)
+                .Include(nd => nd.HoSoNhanSu)
+                    .ThenInclude(hs => hs!.MaPhongBanNavigation)
+                .Where(nd => nd.MaVaiTro != 1 && (nd.MaVaiTroNavigation == null || nd.MaVaiTroNavigation.TenVaiTro != "SystemAdmin"));
+
+            if (maPhongBanFilter.HasValue && maPhongBanFilter.Value > 0)
+            {
+                int pb = maPhongBanFilter.Value;
+                query = query.Where(nd => nd.HoSoNhanSu != null && nd.HoSoNhanSu.MaPhongBan == pb);
+            }
+
+            return query
+                .OrderBy(nd => nd.MaNd)
+                .AsEnumerable()
+                .Select(MapToResponse)
+                .ToList();
         }
 
         // 2. Lấy danh sách toàn bộ tài khoản (ẩn mật khẩu)
@@ -185,7 +207,27 @@ namespace QLCT.DAO
                 .FirstOrDefault();
         }
 
-        // Kiểm tra người thực hiện có phải Admin đang hoạt động không (FR-02, FR-04, AC-01)
+        // Kiểm tra người thực hiện có phải Giám đốc đang hoạt động không (Nhánh Nghiệp vụ cao nhất — Mục 2.2)
+        public bool LaGiamDoc(int? maNd)
+        {
+            if (!maNd.HasValue || maNd.Value <= 0) return false;
+            var nd = _context.NguoiDungs
+                .Include(u => u.MaVaiTroNavigation)
+                .FirstOrDefault(u => u.MaNd == maNd.Value);
+
+            return nd != null
+                && nd.TrangThai == "Hoạt động"
+                && (nd.MaVaiTro == 6
+                    || string.Equals(nd.MaVaiTroNavigation?.TenVaiTro, "GiamDoc", StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Thẩm quyền quản trị nghiệp vụ cao nhất: Giám đốc (tách hoàn toàn khỏi SystemAdmin nhánh kỹ thuật)
+        public bool LaQuanTriNghiepVuCaoNhat(int? maNd)
+        {
+            return LaGiamDoc(maNd);
+        }
+
+        // Kiểm tra người thực hiện có phải Admin đang hoạt động không (giữ tương thích cho nhánh kỹ thuật)
         public bool LaAdmin(int? maNd)
         {
             if (!maNd.HasValue || maNd.Value <= 0) return false;
@@ -195,7 +237,9 @@ namespace QLCT.DAO
 
             return nd != null
                 && nd.TrangThai == "Hoạt động"
-                && (nd.MaVaiTro == 1 || string.Equals(nd.MaVaiTroNavigation?.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase));
+                && (nd.MaVaiTro == 1
+                    || string.Equals(nd.MaVaiTroNavigation?.TenVaiTro, "SystemAdmin", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(nd.MaVaiTroNavigation?.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase));
         }
 
         // FR-02: Admin tạo tài khoản đăng nhập gắn vào Hồ sơ nhân sự đã tồn tại (ma_nd đang NULL)
@@ -251,6 +295,56 @@ namespace QLCT.DAO
             _context.SaveChanges();
 
             return LayTheoId(entity.MaNd)!;
+        }
+
+        // 5b. Mục 2.2: Khởi tạo tài khoản tinh gọn (Giám đốc tạo Manager/NhanVien; Manager tạo NhanVien đúng phòng mình)
+        // Tự sinh hồ sơ tự khai ở trạng thái 'Nháp' để nhân sự tự điền lý lịch & upload CV ở Phần 3
+        public NguoiDungResponseDTO TaoTaiKhoanTinhGon(TaoTaiKhoanTinhGonDTO dto, int maVaiTro, string plainPassword, int nguoiTaoId)
+        {
+            using var tx = _context.Database.BeginTransaction();
+            var now = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+
+            var nd = new NguoiDung
+            {
+                HoTen = dto.HoTen.Trim(),
+                TenDangNhap = dto.TenDangNhap.Trim(),
+                MatKhau = PasswordSecurity.HashPassword(plainPassword),
+                Email = dto.Email.Trim(),
+                MaVaiTro = maVaiTro,
+                TrangThai = "Hoạt động",
+                NgayTao = now,
+                NguoiTaoId = nguoiTaoId,
+                PhienBanPhien = 1,
+                LaTaiKhoanCoDinh = false
+            };
+
+            _context.NguoiDungs.Add(nd);
+            _context.SaveChanges();
+
+            bool laManager = maVaiTro == 4;
+            string maNv = SinhMaNhanVienTuDong();
+            var hs = new HoSoNhanSu
+            {
+                MaNd = nd.MaNd,
+                MaNhanVien = maNv,
+                HoTen = dto.HoTen.Trim(),
+                EmailCaNhan = dto.Email.Trim(),
+                MaPhongBan = dto.MaPhongBan,
+                CapBac = laManager ? "Trưởng phòng" : "Nhân viên",
+                ChucDanh = string.IsNullOrWhiteSpace(dto.ChucDanh)
+                    ? (laManager ? "Trưởng phòng" : "Nhân viên")
+                    : dto.ChucDanh.Trim(),
+                NgayVaoLam = DateOnly.FromDateTime(DateTime.Now),
+                TrangThai = "Đang làm việc",
+                TrangThaiDuyet = "Nháp", // Vòng đời tự khai: Nháp -> Chờ duyệt -> Chính thức
+                NgayCapNhat = now
+            };
+
+            _context.HoSoNhanSus.Add(hs);
+            _context.SaveChanges();
+            tx.Commit();
+
+            return LayTheoId(nd.MaNd)!;
         }
 
         // 5. Admin tạo tài khoản Manager (kèm hồ sơ nhân sự tương ứng trong 1 transaction)
@@ -341,6 +435,86 @@ namespace QLCT.DAO
             return LayTheoId(maNd);
         }
 
+        // Phần 4: Tăng phiên bản phiên khi đăng xuất để thu hồi ngay JWT hiện tại
+        public bool TangPhienBanPhien(int maNd)
+        {
+            var entity = _context.NguoiDungs.Find(maNd);
+            if (entity == null) return false;
+
+            entity.PhienBanPhien += 1;
+            _context.SaveChanges();
+            return true;
+        }
+
+        public int? LayMaPhongBanTheoCode(string maCode)
+        {
+            string code = maCode.Trim().ToUpper();
+            return _context.PhongBans
+                .Where(pb => pb.MaCode.ToUpper() == code && pb.TrangThai == "Hoạt động")
+                .Select(pb => (int?)pb.MaPhongBan)
+                .FirstOrDefault();
+        }
+
+        // Phần 3 (V3) — Bước 1: Giám đốc tạo tài khoản Trưởng phòng Tổ chức – Hành chính (PTCHC)
+        public NguoiDungResponseDTO TaoTruongPhongToChucHanhChinh(
+            TaoTruongPhongTchcDTO dto,
+            int maPhongBanPtchc,
+            int maVaiTroTruongPhong,
+            string plainPassword,
+            int giamDocId)
+        {
+            using var tx = _context.Database.BeginTransaction();
+            var now = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+
+            var nd = new NguoiDung
+            {
+                HoTen = dto.HoTen.Trim(),
+                TenDangNhap = dto.TenDangNhap.Trim(),
+                MatKhau = PasswordSecurity.HashPassword(plainPassword),
+                Email = dto.Email.Trim(),
+                MaVaiTro = maVaiTroTruongPhong,
+                TrangThai = "Hoạt động",
+                NgayTao = now,
+                NguoiTaoId = giamDocId,
+                PhienBanPhien = 1,
+                LaTaiKhoanCoDinh = false
+            };
+
+            _context.NguoiDungs.Add(nd);
+            _context.SaveChanges();
+
+            string chucDanh = string.IsNullOrWhiteSpace(dto.ChucDanh)
+                ? "Trưởng phòng Tổ chức – Hành chính"
+                : dto.ChucDanh.Trim();
+
+            var hs = new HoSoNhanSu
+            {
+                MaNd = nd.MaNd,
+                MaNhanVien = SinhMaNhanVienTuDong(),
+                HoTen = dto.HoTen.Trim(),
+                SoDienThoai = string.IsNullOrWhiteSpace(dto.SoDienThoai) ? null : dto.SoDienThoai.Trim(),
+                EmailCaNhan = dto.Email.Trim(),
+                MaPhongBan = maPhongBanPtchc,
+                CapBac = "Trưởng phòng",
+                ChucDanh = chucDanh,
+                ViTriViecLam = chucDanh,
+                VaiTroDeXuat = maVaiTroTruongPhong,
+                NguoiLapId = giamDocId,
+                NguoiDuyetId = giamDocId,
+                NgayDuyet = now,
+                NgayVaoLam = DateOnly.FromDateTime(DateTime.Now),
+                TrangThai = "Đang làm việc",
+                TrangThaiDuyet = "Chính thức",
+                NgayCapNhat = now
+            };
+
+            _context.HoSoNhanSus.Add(hs);
+            _context.SaveChanges();
+            tx.Commit();
+
+            return LayTheoId(nd.MaNd)!;
+        }
+
         // 8. Xóa tài khoản theo mã
         public bool XoaNguoiDung(int maNd)
         {
@@ -381,8 +555,11 @@ namespace QLCT.DAO
                 Email = nd.Email,
                 MaVaiTro = nd.MaVaiTro,
                 TenVaiTro = nd.MaVaiTroNavigation?.TenVaiTro ?? string.Empty,
+                NhanhQuyen = nd.MaVaiTroNavigation?.NhanhQuyen ?? "NghiepVu",
                 TrangThai = nd.TrangThai,
+                LaTaiKhoanCoDinh = nd.LaTaiKhoanCoDinh,
                 MaPhongBan = nd.HoSoNhanSu?.MaPhongBan,
+                MaCodePhongBan = nd.HoSoNhanSu?.MaPhongBanNavigation?.MaCode,
                 TenPhongBan = nd.HoSoNhanSu?.MaPhongBanNavigation?.TenPhongBan,
                 CapBac = nd.HoSoNhanSu?.CapBac,
                 ChucDanh = nd.HoSoNhanSu?.ChucDanh,

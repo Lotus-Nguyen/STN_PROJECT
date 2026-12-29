@@ -18,7 +18,8 @@ namespace QLCT.API.Services
             string matKhau,
             string tenVaiTro,
             string? tenPhongBan = null,
-            string? chucDanh = null);
+            string? chucDanh = null,
+            bool dungHopThuGiaLap = false);
 
         Task<(bool ThanhCong, string ThongBao)> GuiEmailPhanCongDuAnAsync(
             int? nguoiNhanId,
@@ -38,17 +39,34 @@ namespace QLCT.API.Services
             int maEmail,
             int? nguoiThucHienId = null,
             bool dungHopThuGiaLap = false);
+
+        Task<(bool ThanhCong, string ThongBao, string? DuongDanFileEml)> GuiEmailQuenMatKhauAsync(
+            int nguoiNhanId,
+            string hoTen,
+            string tenDangNhap,
+            string emailNhan,
+            string resetToken,
+            DateTime ngayHetHan,
+            bool dungHopThuGiaLap = false);
+
+        Task<(bool ThanhCong, string ThongBao)> GuiEmailKetQuaDuyetHoSoAsync(
+            int? nguoiNhanId,
+            string hoTen,
+            string emailNhan,
+            bool daPheDuyet,
+            string? lyDoTuChoi = null,
+            bool dungHopThuGiaLap = false);
     }
 
     public class EmailService : IEmailService
     {
         private readonly EmailSettings _settings;
-        private readonly ProjectQlcongTrinhLtcsdlContext _context;
+        private readonly ProjectQlcongTrinhSTNContext _context;
         private readonly ILogger<EmailService> _logger;
 
         public EmailService(
             IOptions<EmailSettings> options,
-            ProjectQlcongTrinhLtcsdlContext context,
+            ProjectQlcongTrinhSTNContext context,
             ILogger<EmailService> logger)
         {
             _settings = options.Value;
@@ -67,14 +85,27 @@ namespace QLCT.API.Services
             string matKhau,
             string tenVaiTro,
             string? tenPhongBan = null,
-            string? chucDanh = null)
+            string? chucDanh = null,
+            bool dungHopThuGiaLap = false)
         {
             string tieuDe = $"[QLCT] Thông tin tài khoản đăng nhập hệ thống - {hoTen}";
             string loginUrl = $"{_settings.WebAppUrl.TrimEnd('/')}/Account/Login";
-            string tomTat = $"Cấp tài khoản '{tenDangNhap}' (Vai trò: {tenVaiTro}) cho {hoTen}.";
+            string tomTat = $"Cấp tài khoản '{tenDangNhap}' (Vai trò: {tenVaiTro}, Phòng ban: {tenPhongBan ?? "Ban Giám đốc"}) cho {hoTen}.";
 
             string htmlBody = BuildAccountEmailHtml(
                 hoTen, tenDangNhap, matKhau, tenVaiTro, tenPhongBan, chucDanh, loginUrl);
+
+            if (dungHopThuGiaLap)
+            {
+                return await SaveToTestMailboxAndLogAsync(
+                    nguoiNhanId: nguoiNhanId,
+                    emailNhan: emailNhan,
+                    loaiEmail: "CAP_TAI_KHOAN",
+                    tieuDe: tieuDe,
+                    noiDungTomTat: tomTat,
+                    htmlBody: htmlBody,
+                    filePrefix: $"account_{tenDangNhap}");
+            }
 
             return await SendAndLogAsync(
                 nguoiNhanId: nguoiNhanId,
@@ -83,6 +114,62 @@ namespace QLCT.API.Services
                 tieuDe: tieuDe,
                 noiDungTomTat: tomTat,
                 htmlBody: htmlBody);
+        }
+
+        private async Task<(bool ThanhCong, string ThongBao)> SaveToTestMailboxAndLogAsync(
+            int? nguoiNhanId,
+            string emailNhan,
+            string loaiEmail,
+            string tieuDe,
+            string noiDungTomTat,
+            string htmlBody,
+            string filePrefix)
+        {
+            bool thanhCong = false;
+            string? loiChiTiet = null;
+            string thongBao;
+
+            try
+            {
+                string pickupDir = Path.Combine(AppContext.BaseDirectory, "TestMailbox");
+                Directory.CreateDirectory(pickupDir);
+                string fileName = $"{filePrefix}_{DateTime.Now:yyyyMMdd_HHmmss}.eml";
+                string filePath = Path.Combine(pickupDir, fileName);
+
+                string eml = $"From: {_settings.SenderName} <{_settings.SenderEmail}>\r\n"
+                           + $"To: {emailNhan.Trim()}\r\n"
+                           + $"Subject: {tieuDe}\r\n"
+                           + $"MIME-Version: 1.0\r\n"
+                           + $"Content-Type: text/html; charset=utf-8\r\n\r\n"
+                           + htmlBody;
+
+                await File.WriteAllTextAsync(filePath, eml, Encoding.UTF8);
+                thanhCong = true;
+                thongBao = $"Đã xuất email thông báo tài khoản vào hộp thư kiểm thử cục bộ ({fileName}).";
+            }
+            catch (Exception ex)
+            {
+                thanhCong = false;
+                loiChiTiet = ex.Message;
+                thongBao = $"Lỗi xuất hộp thư kiểm thử: {ex.Message}";
+            }
+
+            _context.LichSuEmails.Add(new LichSuEmail
+            {
+                NguoiNhanId = nguoiNhanId,
+                EmailNhan = emailNhan.Trim(),
+                LoaiEmail = loaiEmail,
+                TieuDe = tieuDe,
+                NoiDungTomTat = noiDungTomTat,
+                TrangThaiGui = thanhCong ? "Thành công" : "Thất bại",
+                LoiChiTiet = loiChiTiet,
+                ThoiGianGui = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified),
+                SoLanGui = 1,
+                NoiDungHtml = null
+            });
+            await _context.SaveChangesAsync();
+
+            return (thanhCong, thongBao);
         }
 
         // ============================================================
@@ -120,6 +207,207 @@ namespace QLCT.API.Services
                 htmlBody: htmlBody,
                 maPhanCong: maPhanCong,
                 maCt: maCt);
+        }
+
+        // ============================================================
+        // MẪU 3 (Mục 2.1): Gửi email Quên mật khẩu chứa token đặt lại (KHÔNG gửi/lưu mật khẩu rõ)
+        // ============================================================
+        public async Task<(bool ThanhCong, string ThongBao, string? DuongDanFileEml)> GuiEmailQuenMatKhauAsync(
+            int nguoiNhanId,
+            string hoTen,
+            string tenDangNhap,
+            string emailNhan,
+            string resetToken,
+            DateTime ngayHetHan,
+            bool dungHopThuGiaLap = false)
+        {
+            string tieuDe = "[QLCT] Yêu cầu đặt lại mật khẩu tài khoản";
+            string resetUrl = $"{_settings.WebAppUrl.TrimEnd('/')}/Account/ResetPassword?token={Uri.EscapeDataString(resetToken)}";
+            string tomTat = $"Gửi liên kết đặt lại mật khẩu cho tài khoản '{tenDangNhap}' (hết hạn lúc {ngayHetHan:dd/MM/yyyy HH:mm}).";
+            string htmlBody = BuildResetPasswordEmailHtml(hoTen, tenDangNhap, resetUrl, resetToken, ngayHetHan);
+
+            bool thanhCong = false;
+            string? loiChiTiet = null;
+            string ketQuaMsg;
+            string? duongDanEml = null;
+
+            if (dungHopThuGiaLap)
+            {
+                try
+                {
+                    string pickupDir = Path.Combine(AppContext.BaseDirectory, "TestMailbox");
+                    Directory.CreateDirectory(pickupDir);
+                    string fileName = $"reset_password_{nguoiNhanId}_{DateTime.Now:yyyyMMdd_HHmmss}.eml";
+                    duongDanEml = Path.Combine(pickupDir, fileName);
+
+                    string eml = $"From: {_settings.SenderName} <{_settings.SenderEmail}>\r\n"
+                               + $"To: {emailNhan.Trim()}\r\n"
+                               + $"Subject: {tieuDe}\r\n"
+                               + $"MIME-Version: 1.0\r\n"
+                               + $"Content-Type: text/html; charset=utf-8\r\n\r\n"
+                               + htmlBody;
+
+                    await File.WriteAllTextAsync(duongDanEml, eml, Encoding.UTF8);
+                    thanhCong = true;
+                    ketQuaMsg = $"Đã xuất email đặt lại mật khẩu vào hộp thư kiểm thử cục bộ ({fileName}).";
+                }
+                catch (Exception ex)
+                {
+                    thanhCong = false;
+                    loiChiTiet = $"Lỗi xuất hộp thư kiểm thử: {ex.Message}";
+                    ketQuaMsg = loiChiTiet;
+                }
+            }
+            else if (IsPlaceholderSmtpConfig())
+            {
+                thanhCong = false;
+                loiChiTiet = "Chưa cấu hình tài khoản SMTP thật trong appsettings.json (SenderEmail / SenderPassword đang là giá trị mẫu).";
+                ketQuaMsg = "Đã tạo token đặt lại mật khẩu nhưng chưa gửi được SMTP do appsettings.json chưa cấu hình mật khẩu ứng dụng Gmail (có thể bật hộp thư kiểm thử cục bộ để test).";
+            }
+            else
+            {
+                try
+                {
+                    using var message = new MailMessage
+                    {
+                        From = new MailAddress(_settings.SenderEmail, _settings.SenderName, Encoding.UTF8),
+                        Subject = tieuDe,
+                        SubjectEncoding = Encoding.UTF8,
+                        Body = htmlBody,
+                        BodyEncoding = Encoding.UTF8,
+                        IsBodyHtml = true
+                    };
+                    message.To.Add(new MailAddress(emailNhan.Trim()));
+
+                    using var client = new SmtpClient(_settings.SmtpHost, _settings.SmtpPort)
+                    {
+                        EnableSsl = _settings.EnableSsl,
+                        DeliveryMethod = SmtpDeliveryMethod.Network,
+                        UseDefaultCredentials = false,
+                        Credentials = new NetworkCredential(_settings.SenderEmail, _settings.SenderPassword),
+                        Timeout = 10000
+                    };
+
+                    await client.SendMailAsync(message);
+                    thanhCong = true;
+                    ketQuaMsg = $"Đã gửi email đặt lại mật khẩu tới '{emailNhan}' thành công.";
+                }
+                catch (Exception ex)
+                {
+                    thanhCong = false;
+                    loiChiTiet = ex.Message;
+                    ketQuaMsg = $"Gửi email đặt lại mật khẩu thất bại: {ex.Message}";
+                    _logger.LogError(ex, "Lỗi gửi email QUEN_MAT_KHAU tới {Email}", emailNhan);
+                }
+            }
+
+            // Ghi lịch sử email — KHÔNG lưu raw resetToken vào noi_dung_html trong DB để đảm bảo an toàn
+            _context.LichSuEmails.Add(new LichSuEmail
+            {
+                NguoiNhanId = nguoiNhanId,
+                EmailNhan = emailNhan.Trim(),
+                LoaiEmail = "QUEN_MAT_KHAU",
+                TieuDe = tieuDe,
+                NoiDungTomTat = tomTat,
+                TrangThaiGui = thanhCong ? "Thành công" : "Thất bại",
+                LoiChiTiet = loiChiTiet,
+                ThoiGianGui = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified),
+                SoLanGui = 1,
+                NoiDungHtml = null
+            });
+            await _context.SaveChangesAsync();
+
+            return (thanhCong, ketQuaMsg, duongDanEml);
+        }
+
+        private static string BuildResetPasswordEmailHtml(
+            string hoTen,
+            string tenDangNhap,
+            string resetUrl,
+            string resetToken,
+            DateTime ngayHetHan)
+        {
+            return $@"<!DOCTYPE html>
+<html lang=""vi""><head><meta charset=""utf-8"" /></head>
+<body style=""font-family:'Segoe UI',Arial,sans-serif;background:#f4f6f9;padding:24px;color:#1e293b;"">
+  <div style=""max-width:600px;margin:0 auto;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;"">
+    <div style=""background:#0f172a;color:#ffffff;padding:20px 24px;"">
+      <h2 style=""margin:0;font-size:18px;"">Đặt lại mật khẩu — Hệ thống Quản lý Công trình STN</h2>
+    </div>
+    <div style=""padding:24px;"">
+      <p>Xin chào <strong>{WebUtility.HtmlEncode(hoTen)}</strong> (<code>{WebUtility.HtmlEncode(tenDangNhap)}</code>),</p>
+      <p>Hệ thống vừa nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vì lý do bảo mật (mật khẩu lưu dạng băm một chiều <strong>PBKDF2</strong>), bạn vui lòng bấm nút bên dưới để đặt mật khẩu mới:</p>
+      <p style=""margin:20px 0;"">
+        <a href=""{WebUtility.HtmlEncode(resetUrl)}"" style=""display:inline-block;background:#2563eb;color:#ffffff;padding:12px 22px;text-decoration:none;border-radius:6px;font-weight:bold;"">Đặt lại mật khẩu ngay</a>
+      </p>
+      <p style=""font-size:13px;color:#475569;"">Hoặc sao chép mã xác thực (chỉ dùng 1 lần, hết hạn lúc <strong>{ngayHetHan:dd/MM/yyyy HH:mm}</strong>):</p>
+      <div style=""background:#f1f5f9;padding:10px 14px;border-radius:6px;font-family:Consolas,monospace;word-break:break-all;font-size:13px;"">{WebUtility.HtmlEncode(resetToken)}</div>
+      <p style=""font-size:12px;color:#64748b;margin-top:20px;"">Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu hiện tại của bạn vẫn được giữ nguyên an toàn.</p>
+    </div>
+  </div>
+</body></html>";
+        }
+
+        // ============================================================
+        // MẪU 4 (Phần 3): Gửi email thông báo kết quả phê duyệt / từ chối hồ sơ tự khai (DUYET_HO_SO)
+        // ============================================================
+        public async Task<(bool ThanhCong, string ThongBao)> GuiEmailKetQuaDuyetHoSoAsync(
+            int? nguoiNhanId,
+            string hoTen,
+            string emailNhan,
+            bool daPheDuyet,
+            string? lyDoTuChoi = null,
+            bool dungHopThuGiaLap = false)
+        {
+            string trangThaiText = daPheDuyet ? "ĐÃ ĐƯỢC PHÊ DUYỆT (Chính thức)" : "BỊ TỪ CHỐI — CẦN CHỈNH SỬA LẠI";
+            string tieuDe = $"[QLCT] Kết quả duyệt hồ sơ nhân sự: {trangThaiText}";
+            string portalUrl = $"{_settings.WebAppUrl.TrimEnd('/')}/HoSoCuaToi";
+            string tomTat = daPheDuyet
+                ? $"Hồ sơ nhân sự của {hoTen} đã được phê duyệt sang trạng thái Chính thức."
+                : $"Hồ sơ nhân sự của {hoTen} bị từ chối. Lý do: {lyDoTuChoi}";
+
+            string accentColor = daPheDuyet ? "#059669" : "#DC2626";
+            string lyDoHtml = !daPheDuyet && !string.IsNullOrWhiteSpace(lyDoTuChoi)
+                ? $"<div style=\"background:#FEF2F2;border-left:4px solid #DC2626;padding:12px 16px;margin:16px 0;\"><strong>Lý do từ chối:</strong><br/>{WebUtility.HtmlEncode(lyDoTuChoi)}</div>"
+                : string.Empty;
+
+            string htmlBody = $@"<!DOCTYPE html>
+<html lang=""vi""><head><meta charset=""utf-8"" /></head>
+<body style=""font-family:'Segoe UI',Arial,sans-serif;background:#f4f6f9;padding:24px;color:#1e293b;"">
+  <div style=""max-width:600px;margin:0 auto;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;"">
+    <div style=""background:{accentColor};color:#ffffff;padding:20px 24px;"">
+      <h2 style=""margin:0;font-size:18px;"">Thông báo Kết quả Duyệt Hồ sơ Nhân sự</h2>
+    </div>
+    <div style=""padding:24px;"">
+      <p>Xin chào <strong>{WebUtility.HtmlEncode(hoTen)}</strong>,</p>
+      <p>Hồ sơ tự khai của bạn hiện có kết quả: <strong style=""color:{accentColor};"">{WebUtility.HtmlEncode(trangThaiText)}</strong>.</p>
+      {lyDoHtml}
+      <p style=""margin:20px 0;"">
+        <a href=""{WebUtility.HtmlEncode(portalUrl)}"" style=""display:inline-block;background:#0f172a;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:6px;font-weight:bold;"">Mở trang Hồ sơ cá nhân</a>
+      </p>
+    </div>
+  </div>
+</body></html>";
+
+            if (dungHopThuGiaLap)
+            {
+                return await SaveToTestMailboxAndLogAsync(
+                    nguoiNhanId: nguoiNhanId,
+                    emailNhan: emailNhan,
+                    loaiEmail: "DUYET_HO_SO",
+                    tieuDe: tieuDe,
+                    noiDungTomTat: tomTat,
+                    htmlBody: htmlBody,
+                    filePrefix: daPheDuyet ? "duyet_hoso_ok" : "duyet_hoso_reject");
+            }
+
+            return await SendAndLogAsync(
+                nguoiNhanId: nguoiNhanId,
+                emailNhan: emailNhan,
+                loaiEmail: "DUYET_HO_SO",
+                tieuDe: tieuDe,
+                noiDungTomTat: tomTat,
+                htmlBody: htmlBody);
         }
 
         // ============================================================

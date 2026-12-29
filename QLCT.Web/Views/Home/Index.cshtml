@@ -1,6 +1,9 @@
 @model QLCT.DTO.NguoiDungResponseDTO
+@using QLCT.Web.Services
 @{
     ViewData["Title"] = "Trang chủ";
+    bool laAdmin = SessionHelper.IsAdmin(Model);
+    bool coQuyenThiCong = laAdmin || SessionHelper.IsGiamDoc(Model) || SessionHelper.IsManager(Model) || SessionHelper.IsPhongThiCong(Model);
 }
 
 <div class="p-4 mb-4 bg-white rounded-3 shadow-sm border">
@@ -22,7 +25,7 @@
         </div>
     </div>
 
-    @if (Model.MaVaiTro == 1 || Model.MaVaiTro == 2)
+    @if (coQuyenThiCong)
     {
         <div class="col-md-4">
             <div class="card h-100 shadow-sm border-0">
@@ -45,7 +48,7 @@
         </div>
     </div>
 
-    @if (Model.MaVaiTro == 1)
+    @if (laAdmin)
     {
         <div class="col-md-4">
             <div class="card h-100 shadow-sm border-0 border-start border-warning border-4">

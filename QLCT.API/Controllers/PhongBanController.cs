@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLCT.API.Helpers;
 using QLCT.BUS;
 using QLCT.DTO;
 
@@ -6,6 +8,7 @@ namespace QLCT.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.BusinessBranch)]
     public class PhongBanController : ControllerBase
     {
         private readonly PhongBanBUS _bus;
@@ -19,7 +22,8 @@ namespace QLCT.API.Controllers
         [HttpGet]
         public IActionResult LayDanhSach()
         {
-            return Ok(_bus.LayDanhSach());
+            var list = _bus.LayDanhSach();
+            return ApiResult.Ok(list, "Lấy danh sách phòng ban thành công.", meta: new { total = list.Count });
         }
 
         // GET: api/PhongBan/1
@@ -28,42 +32,48 @@ namespace QLCT.API.Controllers
         {
             var data = _bus.LayTheoId(id);
             if (data == null)
-                return NotFound(new { message = $"Không tìm thấy phòng ban có mã ID = {id}." });
+                return ApiResult.NotFound($"Không tìm thấy phòng ban có mã ID = {id}.");
 
-            return Ok(data);
+            return ApiResult.Ok(data, "Lấy chi tiết phòng ban thành công.");
         }
 
         // POST: api/PhongBan
         [HttpPost]
-        public IActionResult ThemPhongBan([FromBody] PhongBanDTO dto, [FromQuery] int? nguoiThucHienId = null)
+        [Authorize(Policy = AuthPolicies.BusinessManager)]
+        public IActionResult ThemPhongBan([FromBody] PhongBanDTO dto)
         {
-            var result = _bus.ThemPhongBan(dto, nguoiThucHienId);
+            int callerId = User.GetUserId();
+            var result = _bus.ThemPhongBan(dto, callerId);
             if (!result.ThanhCong)
-                return BadRequest(new { message = result.ThongBao });
+                return ApiResult.BadRequest(result.ThongBao);
 
-            return Ok(new { message = result.ThongBao, data = result.DuLieu });
+            return ApiResult.Ok(result.DuLieu, result.ThongBao);
         }
 
         // PUT: api/PhongBan/1
         [HttpPut("{id:int}")]
-        public IActionResult CapNhatPhongBan(int id, [FromBody] PhongBanDTO dto, [FromQuery] int? nguoiThucHienId = null)
+        [Authorize(Policy = AuthPolicies.BusinessManager)]
+        public IActionResult CapNhatPhongBan(int id, [FromBody] PhongBanDTO dto)
         {
-            var result = _bus.CapNhatPhongBan(id, dto, nguoiThucHienId);
+            int callerId = User.GetUserId();
+            var result = _bus.CapNhatPhongBan(id, dto, callerId);
             if (!result.ThanhCong)
-                return BadRequest(new { message = result.ThongBao });
+                return ApiResult.BadRequest(result.ThongBao);
 
-            return Ok(new { message = result.ThongBao, data = result.DuLieu });
+            return ApiResult.Ok(result.DuLieu, result.ThongBao);
         }
 
         // DELETE: api/PhongBan/1
         [HttpDelete("{id:int}")]
-        public IActionResult XoaPhongBan(int id, [FromQuery] int? nguoiThucHienId = null)
+        [Authorize(Policy = AuthPolicies.BusinessManager)]
+        public IActionResult XoaPhongBan(int id)
         {
-            var result = _bus.XoaPhongBan(id, nguoiThucHienId);
+            int callerId = User.GetUserId();
+            var result = _bus.XoaPhongBan(id, callerId);
             if (!result.ThanhCong)
-                return BadRequest(new { message = result.ThongBao });
+                return ApiResult.BadRequest(result.ThongBao);
 
-            return Ok(new { message = result.ThongBao });
+            return ApiResult.OkMessage(result.ThongBao);
         }
     }
 }

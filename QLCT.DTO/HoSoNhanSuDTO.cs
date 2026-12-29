@@ -26,6 +26,17 @@ namespace QLCT.DTO
         public string TrangThai { get; set; } = "Đang làm việc"; // Đang làm việc, Tạm nghỉ, Đã nghỉ việc
         public string? GhiChu { get; set; }
         public DateTime NgayCapNhat { get; set; }
+        public string TrangThaiDuyet { get; set; } = "Nháp"; // Nháp, Chờ duyệt, Chính thức, Từ chối
+        public string? LyDoTuChoi { get; set; }
+        public string? DuongDanCv { get; set; }
+        public int? NguoiDuyetId { get; set; }
+        public string? TenNguoiDuyet { get; set; }
+        public DateTime? NgayDuyet { get; set; }
+        public int? NguoiLapId { get; set; }
+        public string? TenNguoiLap { get; set; }
+        public string? ViTriViecLam { get; set; }
+        public int? VaiTroDeXuat { get; set; }
+        public string? TenVaiTroDeXuat { get; set; }
 
         // Thông tin tài khoản gắn kèm
         public string TenDangNhap { get; set; } = string.Empty;

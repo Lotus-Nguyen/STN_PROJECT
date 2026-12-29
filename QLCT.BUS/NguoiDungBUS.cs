@@ -31,28 +31,304 @@ namespace QLCT.BUS
             _nhanSuDao = nhanSuDao;
         }
 
-        public (bool ThanhCong, string ThongBao, NguoiDungResponseDTO? DuLieu) DangNhap(LoginRequestDTO req)
+        public (bool ThanhCong, string ThongBao, NguoiDungResponseDTO? DuLieu) DangNhap(LoginRequestDTO req, string? ipAddress = null)
         {
             if (string.IsNullOrWhiteSpace(req.TenDangNhap) || string.IsNullOrWhiteSpace(req.MatKhau))
                 return (false, "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.", null);
 
-            var (user, lyDoTuChoi) = _dao.KiemTraDangNhap(req.TenDangNhap.Trim(), req.MatKhau);
+            string username = req.TenDangNhap.Trim();
+            var (user, lyDoTuChoi) = _dao.KiemTraDangNhap(username, req.MatKhau);
             if (user == null)
-                return (false, lyDoTuChoi ?? "Sai tên đăng nhập hoặc mật khẩu.", null);
+            {
+                string lyDo = lyDoTuChoi ?? "Sai tên đăng nhập hoặc mật khẩu.";
+                // Phần 4: Ghi nhận đăng nhập thất bại vào DB & file .log (tuyệt đối không lưu mật khẩu)
+                _nhatKyDao.GhiNhatKy(
+                    null,
+                    "DANG_NHAP_THAT_BAI",
+                    "nguoi_dung",
+                    username,
+                    $"Đăng nhập thất bại cho tài khoản '{username}' (IP: {ipAddress ?? "unknown"}). Lý do: {lyDo}");
+
+                return (false, lyDo, null);
+            }
 
             _nhatKyDao.GhiNhatKy(
                 user.MaNd,
                 "DANG_NHAP",
                 "nguoi_dung",
                 user.MaNd.ToString(),
-                $"Tài khoản '{user.TenDangNhap}' ({user.TenVaiTro}) đăng nhập hệ thống.");
+                $"Tài khoản '{user.TenDangNhap}' ({user.TenVaiTro}) đăng nhập hệ thống (IP: {ipAddress ?? "unknown"}).");
 
             return (true, "Đăng nhập thành công.", user);
+        }
+
+        /// <summary>
+        /// Phần 4: Ghi nhận thời điểm đăng xuất vào User Activity Log (DB + file .log)
+        /// đồng thời tăng PhienBanPhien để vô hiệu hóa ngay JWT hiện tại.
+        /// </summary>
+        public (bool ThanhCong, string ThongBao) DangXuat(int maNd, string? tenDangNhap, string? vaiTro, string? ipAddress = null)
+        {
+            if (maNd <= 0)
+                return (false, "Không xác định được tài khoản cần đăng xuất.");
+
+            _dao.TangPhienBanPhien(maNd);
+
+            string userLabel = string.IsNullOrWhiteSpace(tenDangNhap) ? $"UserId={maNd}" : tenDangNhap;
+            string roleLabel = string.IsNullOrWhiteSpace(vaiTro) ? "Unknown" : vaiTro;
+            _nhatKyDao.GhiNhatKy(
+                maNd,
+                "DANG_XUAT",
+                "nguoi_dung",
+                maNd.ToString(),
+                $"Tài khoản '{userLabel}' ({roleLabel}) đăng xuất khỏi hệ thống (IP: {ipAddress ?? "unknown"}). JWT cũ đã bị thu hồi.");
+
+            return (true, "Đăng xuất thành công và đã ghi nhận nhật ký hệ thống.");
         }
 
         public List<NguoiDungResponseDTO> LayDanhSach()
         {
             return _dao.LayDanhSach();
+        }
+
+        public List<NguoiDungResponseDTO> LayDanhSachNghiepVu(int? maPhongBanFilter = null)
+        {
+            return _dao.LayDanhSachNghiepVu(maPhongBanFilter);
+        }
+
+        // Mục 2.2: Khởi tạo tài khoản tinh gọn (chọn phòng ban qua Combobox, tự tạo hồ sơ 'Nháp')
+        //   - Giám đốc: được tạo cả Manager và NhanVien cho bất kỳ phòng ban nào
+        //   - Manager (Trưởng phòng): CHỈ được tạo NhanVien thuộc ĐÚNG phòng ban của mình
+        public (bool ThanhCong, int HttpStatus, string? ErrorCode, string ThongBao, Dictionary<string, string[]>? FieldErrors, NguoiDungResponseDTO? DuLieu, string? MatKhauTam)
+            TaoTaiKhoanTinhGon(TaoTaiKhoanTinhGonDTO dto, int callerId, string callerRole, int? callerMaPhongBan)
+        {
+            bool laGiamDoc = string.Equals(callerRole, "GiamDoc", StringComparison.OrdinalIgnoreCase);
+            bool laManager = string.Equals(callerRole, "Manager", StringComparison.OrdinalIgnoreCase);
+
+            if (!laGiamDoc && !laManager)
+                return (false, 403, "FORBIDDEN", "Chỉ Giám đốc hoặc Manager (Trưởng phòng) mới có quyền khởi tạo tài khoản nhân sự.", null, null, null);
+
+            var fieldErrors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(dto.HoTen))
+                fieldErrors["hoTen"] = new[] { "Họ tên không được để trống." };
+            if (string.IsNullOrWhiteSpace(dto.TenDangNhap) || dto.TenDangNhap.Trim().Length < 3)
+                fieldErrors["tenDangNhap"] = new[] { "Tên đăng nhập phải có ít nhất 3 ký tự." };
+            if (string.IsNullOrWhiteSpace(dto.Email) || !LaEmailHopLe(dto.Email))
+                fieldErrors["email"] = new[] { "Địa chỉ email không hợp lệ." };
+            if (!string.IsNullOrWhiteSpace(dto.MatKhau) && dto.MatKhau.Trim().Length < 6)
+                fieldErrors["matKhau"] = new[] { "Mật khẩu phải có ít nhất 6 ký tự (hoặc để trống để hệ thống tự sinh)." };
+
+            string vaiTroChuan = string.IsNullOrWhiteSpace(dto.VaiTro) ? "NhanVien" : dto.VaiTro.Trim();
+            bool taoManager = string.Equals(vaiTroChuan, "Manager", StringComparison.OrdinalIgnoreCase);
+            bool taoNhanVien = string.Equals(vaiTroChuan, "NhanVien", StringComparison.OrdinalIgnoreCase);
+
+            if (!taoManager && !taoNhanVien)
+            {
+                fieldErrors["vaiTro"] = new[] { "Vai trò khởi tạo chỉ chấp nhận 'Manager' hoặc 'NhanVien' (không thể tạo SystemAdmin hay Giám đốc tại đây)." };
+            }
+
+            if (fieldErrors.Count > 0)
+                return (false, 400, "VALIDATION_ERROR", "Thông tin khởi tạo tài khoản không hợp lệ.", fieldErrors, null, null);
+
+            // Ràng buộc phân cấp cho Manager: CHỈ được tạo NhanVien thuộc ĐÚNG phòng ban của mình
+            if (laManager)
+            {
+                if (!taoNhanVien)
+                {
+                    return (
+                        false,
+                        403,
+                        "FORBIDDEN_ROLE_ESCALATION",
+                        "Manager (Trưởng phòng) chỉ được phép tạo tài khoản vai trò 'NhanVien', không có quyền tạo tài khoản Manager hay cấp cao hơn.",
+                        null,
+                        null,
+                        null);
+                }
+
+                // Lấy phòng ban thực tế từ DB/Claims của Manager
+                int? pbCuaManager = callerMaPhongBan ?? _dao.LayTheoId(callerId)?.MaPhongBan;
+                if (!pbCuaManager.HasValue || pbCuaManager.Value <= 0)
+                {
+                    return (
+                        false,
+                        403,
+                        "MANAGER_MISSING_DEPARTMENT",
+                        "Tài khoản Manager của bạn chưa được gán phòng ban quản lý nên chưa thể tạo tài khoản nhân viên.",
+                        null,
+                        null,
+                        null);
+                }
+
+                if (dto.MaPhongBan.HasValue && dto.MaPhongBan.Value != pbCuaManager.Value)
+                {
+                    return (
+                        false,
+                        403,
+                        "OUT_OF_DEPARTMENT_SCOPE",
+                        "Vi phạm phạm vi phòng ban (Data Scope): Manager chỉ được tạo và gán tài khoản cho Nhân viên thuộc đúng phòng ban của mình.",
+                        new Dictionary<string, string[]> { ["maPhongBan"] = new[] { "Không thể gán nhân sự sang phòng ban khác phòng bạn phụ trách." } },
+                        null,
+                        null);
+                }
+
+                dto.MaPhongBan = pbCuaManager.Value;
+            }
+            else
+            {
+                // Giám đốc bắt buộc chọn phòng ban qua Combobox cho Manager/Nhân viên
+                if (!dto.MaPhongBan.HasValue || dto.MaPhongBan.Value <= 0)
+                {
+                    return (
+                        false,
+                        400,
+                        "VALIDATION_ERROR",
+                        "Vui lòng chọn phòng ban (Combobox) cho tài khoản mới.",
+                        new Dictionary<string, string[]> { ["maPhongBan"] = new[] { "Phòng ban không được để trống." } },
+                        null,
+                        null);
+                }
+            }
+
+            if (!_phongBanDao.KiemTraTonTaiId(dto.MaPhongBan!.Value))
+            {
+                return (
+                    false,
+                    400,
+                    "DEPARTMENT_NOT_FOUND",
+                    $"Phòng ban có mã '{dto.MaPhongBan.Value}' không tồn tại.",
+                    new Dictionary<string, string[]> { ["maPhongBan"] = new[] { "Phòng ban không tồn tại." } },
+                    null,
+                    null);
+            }
+
+            if (_dao.KiemTraTonTaiTenDangNhap(dto.TenDangNhap.Trim()))
+            {
+                return (
+                    false,
+                    409,
+                    "DUPLICATE_USERNAME",
+                    $"Tên đăng nhập '{dto.TenDangNhap.Trim()}' đã tồn tại trong hệ thống.",
+                    new Dictionary<string, string[]> { ["tenDangNhap"] = new[] { "Tên đăng nhập đã được sử dụng." } },
+                    null,
+                    null);
+            }
+
+            if (_dao.KiemTraTonTaiEmail(dto.Email.Trim()))
+            {
+                return (
+                    false,
+                    409,
+                    "DUPLICATE_EMAIL",
+                    $"Email '{dto.Email.Trim()}' đã được sử dụng bởi tài khoản khác.",
+                    new Dictionary<string, string[]> { ["email"] = new[] { "Email đã được sử dụng." } },
+                    null,
+                    null);
+            }
+
+            int maVaiTroMoi = taoManager
+                ? (_dao.LayMaVaiTroTheoTen("Manager") ?? 4)
+                : (_dao.LayMaVaiTroTheoTen("NhanVien") ?? 5);
+
+            string matKhauGoc = string.IsNullOrWhiteSpace(dto.MatKhau)
+                ? SinhMatKhauNgauNhien()
+                : dto.MatKhau.Trim();
+
+            var created = _dao.TaoTaiKhoanTinhGon(dto, maVaiTroMoi, matKhauGoc, callerId);
+
+            // Ghi nhật ký hệ thống — tuyệt đối KHÔNG lưu mật khẩu dạng rõ
+            _nhatKyDao.GhiNhatKy(
+                callerId,
+                "TAO_TAI_KHOAN_TINH_GON",
+                "nguoi_dung",
+                created.MaNd.ToString(),
+                $"{callerRole} khởi tạo tài khoản tinh gọn '{created.TenDangNhap}' ({created.HoTen}, Vai trò: {created.TenVaiTro}, Phòng: {created.TenPhongBan}) — hồ sơ ở trạng thái 'Nháp'.",
+                null,
+                $"VaiTro={created.TenVaiTro}, PhongBan={created.MaCodePhongBan}, TrangThaiHoSo=Nháp, MatKhau=PBKDF2_HASHED");
+
+            return (
+                true,
+                200,
+                null,
+                $"Khởi tạo tài khoản '{created.TenDangNhap}' ({created.TenVaiTro} — {created.TenPhongBan}) thành công. Hồ sơ nhân sự đã ở trạng thái 'Nháp' chờ tự khai báo.",
+                null,
+                created,
+                matKhauGoc);
+        }
+
+        // Phần 3 (V3) — Bước 1: Giám đốc tạo tài khoản Trưởng phòng Tổ chức – Hành chính (phụ trách hành chính)
+        public (bool ThanhCong, int HttpStatus, string? ErrorCode, string ThongBao, Dictionary<string, string[]>? FieldErrors, NguoiDungResponseDTO? DuLieu, string? MatKhauTam)
+            TaoTruongPhongToChucHanhChinh(TaoTruongPhongTchcDTO dto, int giamDocId)
+        {
+            if (!_dao.LaGiamDoc(giamDocId))
+            {
+                return (
+                    false,
+                    403,
+                    "FORBIDDEN_DIRECTOR_ONLY",
+                    "Chỉ Giám đốc mới có quyền tạo tài khoản cho Trưởng phòng Tổ chức – Hành chính.",
+                    null,
+                    null,
+                    null);
+            }
+
+            var fieldErrors = new Dictionary<string, string[]>();
+            if (dto == null || string.IsNullOrWhiteSpace(dto.HoTen))
+                fieldErrors["hoTen"] = new[] { "Họ và tên Trưởng phòng TC–HC không được để trống." };
+            if (dto == null || string.IsNullOrWhiteSpace(dto.TenDangNhap) || dto.TenDangNhap.Trim().Length < 3)
+                fieldErrors["tenDangNhap"] = new[] { "Tên đăng nhập phải có ít nhất 3 ký tự." };
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Email) || !LaEmailHopLe(dto.Email))
+                fieldErrors["email"] = new[] { "Địa chỉ email không hợp lệ." };
+            if (dto != null && !string.IsNullOrWhiteSpace(dto.MatKhau) && dto.MatKhau.Trim().Length < 6)
+                fieldErrors["matKhau"] = new[] { "Mật khẩu phải có ít nhất 6 ký tự (hoặc để trống để hệ thống tự sinh)." };
+
+            if (fieldErrors.Count > 0)
+                return (false, 400, "VALIDATION_ERROR", "Thông tin tạo Trưởng phòng Tổ chức – Hành chính chưa hợp lệ.", fieldErrors, null, null);
+
+            int? maPbPtchc = _dao.LayMaPhongBanTheoCode("PTCHC");
+            if (!maPbPtchc.HasValue)
+            {
+                return (
+                    false,
+                    400,
+                    "PTCHC_DEPARTMENT_MISSING",
+                    "Không tìm thấy Phòng Tổ chức – Hành chính (PTCHC) đang hoạt động. Vui lòng chạy Migration V007 trước.",
+                    null,
+                    null,
+                    null);
+            }
+
+            string username = dto!.TenDangNhap.Trim();
+            string email = dto.Email.Trim();
+
+            if (_dao.KiemTraTonTaiTenDangNhap(username))
+                return (false, 409, "DUPLICATE_USERNAME", $"Tên đăng nhập '{username}' đã tồn tại trong hệ thống.", new Dictionary<string, string[]> { ["tenDangNhap"] = new[] { "Tên đăng nhập đã tồn tại." } }, null, null);
+
+            if (_dao.KiemTraTonTaiEmail(email))
+                return (false, 409, "DUPLICATE_EMAIL", $"Email '{email}' đã được sử dụng bởi tài khoản khác.", new Dictionary<string, string[]> { ["email"] = new[] { "Email đã được sử dụng." } }, null, null);
+
+            int maVaiTroTruongPhong = _dao.LayMaVaiTroTheoTen("Manager") ?? 4;
+            string matKhauGoc = string.IsNullOrWhiteSpace(dto.MatKhau)
+                ? SinhMatKhauNgauNhien()
+                : dto.MatKhau.Trim();
+
+            var created = _dao.TaoTruongPhongToChucHanhChinh(dto, maPbPtchc.Value, maVaiTroTruongPhong, matKhauGoc, giamDocId);
+
+            _nhatKyDao.GhiNhatKy(
+                giamDocId,
+                "TAO_TRUONG_PHONG_TCHC",
+                "nguoi_dung",
+                created.MaNd.ToString(),
+                $"Giám đốc tạo tài khoản Trưởng phòng Tổ chức – Hành chính '{created.TenDangNhap}' ({created.HoTen}, Phòng: {created.TenPhongBan}).",
+                null,
+                $"VaiTro=Trưởng phòng (Manager), PhongBan=PTCHC, TrangThaiHoSo=Chính thức, MatKhau=PBKDF2_HASHED");
+
+            return (
+                true,
+                200,
+                null,
+                $"Giám đốc đã tạo tài khoản Trưởng phòng Tổ chức – Hành chính '{created.TenDangNhap}' ({created.HoTen}) thành công!",
+                null,
+                created,
+                matKhauGoc);
         }
 
         public NguoiDungResponseDTO? LayTheoId(int maNd)
@@ -92,8 +368,8 @@ namespace QLCT.BUS
         // FR-02 / AC-01 / AC-02 / B4: Admin cấp tài khoản đăng nhập gắn vào Hồ sơ nhân sự do Manager đã lập
         public (bool ThanhCong, string ThongBao, NguoiDungResponseDTO? DuLieu, string? MatKhauTam, bool YeuCauDoiChieuEmail, NguoiDungResponseDTO? TaiKhoanTrungEmail) CapTaiKhoanTuHoSo(CapTaiKhoanTuHoSoDTO dto)
         {
-            if (!dto.NguoiThucHienId.HasValue || !_dao.LaAdmin(dto.NguoiThucHienId))
-                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền cấp tài khoản và phân quyền hệ thống (FR-02 / AC-01).", null, null, false, null);
+            if (!dto.NguoiThucHienId.HasValue || !_dao.LaQuanTriNghiepVuCaoNhat(dto.NguoiThucHienId))
+                return (false, "Chỉ Giám đốc mới có thẩm quyền cấp tài khoản và phân quyền hệ thống nghiệp vụ.", null, null, false, null);
 
             if (dto.MaHs <= 0)
                 return (false, "Vui lòng chọn hồ sơ nhân sự hợp lệ cần cấp tài khoản.", null, null, false, null);
@@ -120,7 +396,7 @@ namespace QLCT.BUS
 
             if (dto.MaVaiTro <= 0)
             {
-                dto.MaVaiTro = _dao.LayMaVaiTroTheoTen("User") ?? 5;
+                dto.MaVaiTro = _dao.LayMaVaiTroTheoTen("NhanVien") ?? _dao.LayMaVaiTroTheoTen("User") ?? 5;
             }
             else if (!_dao.KiemTraTonTaiVaiTro(dto.MaVaiTro))
             {
@@ -145,8 +421,11 @@ namespace QLCT.BUS
                 if (tkTrungEmail.TrangThai != "Hoạt động")
                     return (false, $"Không thể đối chiếu cấp quyền vì tài khoản '{tkTrungEmail.TenDangNhap}' đang ở trạng thái '{tkTrungEmail.TrangThai}'.", null, null, false, tkTrungEmail);
 
-                if (string.Equals(tkTrungEmail.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase))
-                    return (true, $"Đối chiếu thành công: Tài khoản '{tkTrungEmail.TenDangNhap}' ({tkTrungEmail.HoTen}) đã giữ quyền Admin cao nhất, giữ nguyên tài khoản hiện có.", tkTrungEmail, null, false, tkTrungEmail);
+                if (LaTenAdmin(tkTrungEmail.TenVaiTro))
+                    return (true, $"Đối chiếu thành công: Tài khoản '{tkTrungEmail.TenDangNhap}' ({tkTrungEmail.HoTen}) đã giữ quyền SystemAdmin cao nhất, giữ nguyên tài khoản hiện có.", tkTrungEmail, null, false, tkTrungEmail);
+
+                if (tkTrungEmail.LaTaiKhoanCoDinh || LaTenGiamDoc(tkTrungEmail.TenVaiTro))
+                    return (false, $"Tài khoản '{tkTrungEmail.TenDangNhap}' ({tkTrungEmail.HoTen}) là tài khoản cố định ({tkTrungEmail.TenVaiTro}), không thể thay đổi vai trò qua đối chiếu email.", null, null, false, tkTrungEmail);
 
                 var capNhat = _dao.CapNhatVaiTro(tkTrungEmail.MaNd, dto.MaVaiTro);
                 _nhatKyDao.GhiNhatKy(
@@ -187,8 +466,8 @@ namespace QLCT.BUS
         // Luồng Admin: Tạo tài khoản Manager mới + hồ sơ nhân sự đi kèm (hỗ trợ B4 đối chiếu trùng email)
         public (bool ThanhCong, string ThongBao, NguoiDungResponseDTO? DuLieu, string? MatKhauTam, bool YeuCauDoiChieuEmail, NguoiDungResponseDTO? TaiKhoanTrungEmail) TaoTaiKhoanManager(TaoTaiKhoanManagerDTO dto)
         {
-            if (!dto.NguoiThucHienId.HasValue || !_dao.LaAdmin(dto.NguoiThucHienId))
-                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền tạo tài khoản Manager (FR-02 / AC-01).", null, null, false, null);
+            if (!dto.NguoiThucHienId.HasValue || !_dao.LaQuanTriNghiepVuCaoNhat(dto.NguoiThucHienId))
+                return (false, "Chỉ Giám đốc mới có thẩm quyền tạo tài khoản Manager (Trưởng phòng).", null, null, false, null);
 
             if (string.IsNullOrWhiteSpace(dto.HoTen) || string.IsNullOrWhiteSpace(dto.TenDangNhap))
                 return (false, "Họ tên và tên đăng nhập không được để trống.", null, null, false, null);
@@ -221,8 +500,11 @@ namespace QLCT.BUS
                 if (tkTrungEmail.TrangThai != "Hoạt động")
                     return (false, $"Không thể cấp quyền Manager vì tài khoản '{tkTrungEmail.TenDangNhap}' đang ở trạng thái '{tkTrungEmail.TrangThai}'.", null, null, false, tkTrungEmail);
 
-                if (string.Equals(tkTrungEmail.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase))
-                    return (false, "Tài khoản trùng email đang là Admin, không thể hạ xuống Manager.", null, null, false, tkTrungEmail);
+                if (LaTenAdmin(tkTrungEmail.TenVaiTro))
+                    return (false, "Tài khoản trùng email đang là SystemAdmin, không thể hạ xuống Manager.", null, null, false, tkTrungEmail);
+
+                if (tkTrungEmail.LaTaiKhoanCoDinh || LaTenGiamDoc(tkTrungEmail.TenVaiTro))
+                    return (false, $"Tài khoản trùng email '{tkTrungEmail.TenDangNhap}' là tài khoản cố định ({tkTrungEmail.TenVaiTro}), không thể hạ xuống Manager.", null, null, false, tkTrungEmail);
 
                 var capNhat = _dao.CapNhatVaiTro(tkTrungEmail.MaNd, maVaiTroManager.Value);
                 _nhatKyDao.GhiNhatKy(
@@ -273,15 +555,18 @@ namespace QLCT.BUS
             int? nguoiThucHienId = null,
             string? lyDo = null)
         {
-            if (!nguoiThucHienId.HasValue || !_dao.LaAdmin(nguoiThucHienId))
-                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền cấp quyền Manager (AC-01).", null);
+            if (!nguoiThucHienId.HasValue || !_dao.LaQuanTriNghiepVuCaoNhat(nguoiThucHienId))
+                return (false, "Chỉ Giám đốc mới có thẩm quyền cấp quyền Manager.", null);
 
             var user = _dao.LayTheoId(maNd);
             if (user == null)
                 return (false, $"Không tìm thấy tài khoản có mã ID = {maNd}.", null);
 
-            if (string.Equals(user.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase))
-                return (false, "Không thể đổi vai trò của tài khoản Quản trị hệ thống (Admin) sang Manager.", null);
+            if (LaTenAdmin(user.TenVaiTro))
+                return (false, "Không thể đổi vai trò của tài khoản Quản trị hệ thống (SystemAdmin) sang Manager.", null);
+
+            if (user.LaTaiKhoanCoDinh || LaTenGiamDoc(user.TenVaiTro))
+                return (false, $"Tài khoản '{user.TenDangNhap}' là tài khoản cố định ({user.TenVaiTro}), không thể thay đổi vai trò sang Manager.", null);
 
             if (string.Equals(user.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase))
                 return (false, $"Tài khoản '{user.TenDangNhap}' hiện đã có quyền Manager.", null);
@@ -314,8 +599,8 @@ namespace QLCT.BUS
             int? nguoiThucHienId = null,
             string? lyDo = null)
         {
-            if (!nguoiThucHienId.HasValue || !_dao.LaAdmin(nguoiThucHienId))
-                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền thu hồi quyền Manager (FR-02).", null);
+            if (!nguoiThucHienId.HasValue || !_dao.LaQuanTriNghiepVuCaoNhat(nguoiThucHienId))
+                return (false, "Chỉ Giám đốc mới có thẩm quyền thu hồi quyền Manager.", null);
 
             if (nguoiThucHienId.Value == maNd)
                 return (false, "Quản trị viên không thể tự thu hồi quyền của chính mình.", null);
@@ -324,8 +609,11 @@ namespace QLCT.BUS
             if (user == null)
                 return (false, $"Không tìm thấy tài khoản có mã ID = {maNd}.", null);
 
-            if (string.Equals(user.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase))
-                return (false, "Không thể thu hồi quyền của tài khoản Quản trị hệ thống (Admin).", null);
+            if (LaTenAdmin(user.TenVaiTro))
+                return (false, "Không thể thu hồi quyền của tài khoản Quản trị hệ thống (SystemAdmin).", null);
+
+            if (user.LaTaiKhoanCoDinh || LaTenGiamDoc(user.TenVaiTro))
+                return (false, $"Không thể thu hồi quyền của tài khoản cố định '{user.TenDangNhap}' ({user.TenVaiTro}).", null);
 
             if (!string.Equals(user.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase))
                 return (false, $"Tài khoản '{user.TenDangNhap}' hiện không giữ quyền Manager (vai trò hiện tại: {user.TenVaiTro}).", null);
@@ -337,20 +625,19 @@ namespace QLCT.BUS
                 if (tenRoleMoi == null)
                     return (false, $"Mã vai trò thay thế '{maVaiTroThayThe.Value}' không tồn tại.", null);
 
-                if (string.Equals(tenRoleMoi, "Admin", StringComparison.OrdinalIgnoreCase) ||
+                if (LaTenAdmin(tenRoleMoi) ||
+                    LaTenGiamDoc(tenRoleMoi) ||
                     string.Equals(tenRoleMoi, "Manager", StringComparison.OrdinalIgnoreCase))
-                    return (false, "Vai trò sau khi thu hồi quyền Manager không thể là Admin hoặc Manager.", null);
+                    return (false, "Vai trò sau khi thu hồi quyền Manager không thể là SystemAdmin, GiamDoc hoặc Manager.", null);
 
                 roleMoi = maVaiTroThayThe.Value;
             }
             else
             {
-                var defaultUserRole = _dao.LayMaVaiTroTheoTen("User")
-                    ?? _dao.LayMaVaiTroTheoTen("PhongThiCong");
-                if (!defaultUserRole.HasValue)
-                    return (false, "Không tìm thấy vai trò nhân viên mặc định để chuyển đổi.", null);
-
-                roleMoi = defaultUserRole.Value;
+                var defaultUserRole = _dao.LayMaVaiTroTheoTen("NhanVien")
+                    ?? _dao.LayMaVaiTroTheoTen("User")
+                    ?? 5;
+                roleMoi = defaultUserRole;
             }
 
             var ketQua = _dao.CapNhatVaiTro(maNd, roleMoi);
@@ -372,8 +659,8 @@ namespace QLCT.BUS
             int maNd,
             CapNhatTrangThaiTaiKhoanDTO dto)
         {
-            if (!dto.NguoiThucHienId.HasValue || !_dao.LaAdmin(dto.NguoiThucHienId))
-                return (false, "Chỉ Quản trị hệ thống (Admin) mới có thẩm quyền khóa, mở khóa hoặc thu hồi tài khoản (FR-02).", null);
+            if (!dto.NguoiThucHienId.HasValue || !_dao.LaQuanTriNghiepVuCaoNhat(dto.NguoiThucHienId))
+                return (false, "Chỉ Giám đốc mới có thẩm quyền khóa, mở khóa hoặc thu hồi tài khoản nghiệp vụ.", null);
 
             if (dto.NguoiThucHienId.Value == maNd)
                 return (false, "Quản trị viên không thể tự khóa hoặc thu hồi tài khoản của chính mình.", null);
@@ -386,8 +673,11 @@ namespace QLCT.BUS
             if (trangThaiChuan == null)
                 return (false, "Trạng thái không hợp lệ. Chỉ chấp nhận: 'Hoạt động', 'Tạm khóa' hoặc 'Đã thu hồi'.", null);
 
-            if (string.Equals(user.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase) && trangThaiChuan != "Hoạt động")
-                return (false, "Không thể khóa hoặc thu hồi tài khoản Quản trị hệ thống (Admin).", null);
+            if (LaTenAdmin(user.TenVaiTro) && trangThaiChuan != "Hoạt động")
+                return (false, "Không thể khóa hoặc thu hồi tài khoản Quản trị hệ thống (SystemAdmin).", null);
+
+            if (user.LaTaiKhoanCoDinh && trangThaiChuan != "Hoạt động")
+                return (false, $"Không thể khóa hoặc thu hồi tài khoản cố định '{user.TenDangNhap}' ({user.TenVaiTro}).", null);
 
             var ketQua = _dao.CapNhatTrangThai(maNd, trangThaiChuan);
 
@@ -450,6 +740,13 @@ namespace QLCT.BUS
                 return false;
             }
         }
+
+        private static bool LaTenAdmin(string? tenVaiTro) =>
+            string.Equals(tenVaiTro, "SystemAdmin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(tenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase);
+
+        private static bool LaTenGiamDoc(string? tenVaiTro) =>
+            string.Equals(tenVaiTro, "GiamDoc", StringComparison.OrdinalIgnoreCase);
 
         private static string SinhMatKhauNgauNhien()
         {

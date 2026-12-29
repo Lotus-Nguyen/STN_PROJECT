@@ -1,0 +1,78 @@
+@model List<QLCT.DTO.TaiKhoanKyThuatDTO>
+@{
+    ViewData["Title"] = "Danh sách Tài khoản mức Kỹ thuật";
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-shield-lock"></i> Mục 2 — Nhánh Kỹ thuật</span>
+        <h3 class="fw-bold mb-1">Danh sách Tài khoản (Mức Kỹ thuật)</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Chế độ chỉ đọc — chỉ hiển thị trạng thái kỹ thuật, nhánh quyền và chuẩn mã hóa PBKDF2. Tuyệt đối ẩn mật khẩu và hồ sơ nghiệp vụ công ty.
+        </p>
+    </div>
+    <a asp-action="KhoiTaoGiamDoc" class="btn btn-amber btn-sm px-3">
+        <i class="bi bi-person-badge-fill me-1"></i>Khởi tạo Giám đốc
+    </a>
+</div>
+
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Tài khoản &amp; Email</th>
+                    <th>Vai trò / Nhánh</th>
+                    <th>Bảo mật Mật khẩu</th>
+                    <th>Trạng thái</th>
+                    <th>Phiên bản phiên</th>
+                    <th>Đăng nhập cuối</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    string rolePill = u.TenVaiTro == "SystemAdmin" ? "status-pill-danger"
+                        : (u.TenVaiTro is "GiamDoc" or "Manager") ? "status-pill-warning"
+                        : "status-pill-info";
+
+                    string statusPill = u.TrangThai == "Hoạt động" ? "status-pill-success"
+                        : u.TrangThai == "Tạm khóa" ? "status-pill-warning"
+                        : "status-pill-danger";
+
+                    <tr>
+                        <td class="fw-bold text-muted font-mono-tech">#@u.MaNd</td>
+                        <td>
+                            <div class="fw-semibold">
+                                @u.HoTen
+                                @if (u.LaTaiKhoanCoDinh)
+                                {
+                                    <span class="badge bg-warning-subtle text-dark border border-warning ms-1"><i class="bi bi-lock-fill me-1"></i>Cố định</span>
+                                }
+                            </div>
+                            <div class="small text-muted"><code>@u.TenDangNhap</code> · @(u.Email ?? "—")</div>
+                        </td>
+                        <td>
+                            <span class="status-pill @rolePill">@u.TenVaiTro</span>
+                            <div class="small text-muted mt-1">Nhánh: <code>@u.NhanhQuyen</code></div>
+                        </td>
+                        <td>
+                            @if (u.DaBamMatKhauPbkdf2)
+                            {
+                                <span class="badge bg-success-subtle text-success border"><i class="bi bi-shield-check me-1"></i>PBKDF2-SHA256</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary border">Seed cũ (ẩn)</span>
+                            }
+                        </td>
+                        <td><span class="status-pill @statusPill">@u.TrangThai</span></td>
+                        <td class="font-mono-tech small">v@(u.PhienBanPhien)</td>
+                        <td class="small text-muted font-mono-tech">@(u.LanDangNhapCuoi.HasValue ? u.LanDangNhapCuoi.Value.ToString("dd/MM/yyyy HH:mm") : "Chưa đăng nhập")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

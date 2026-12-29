@@ -17,9 +17,21 @@ public partial class PhieuYeuCauVatTu
 
     public string? GhiChu { get; set; }
 
+    public int? NguoiDuyetVtId { get; set; }
+
+    public DateTime? NgayDuyetVt { get; set; }
+
+    public int? NguoiDuyetKtId { get; set; }
+
+    public DateTime? NgayDuyetKt { get; set; }
+
     public virtual ICollection<ChiTietYeuCauVatTu> ChiTietYeuCauVatTus { get; set; } = new List<ChiTietYeuCauVatTu>();
 
     public virtual CongTrinh MaCtNavigation { get; set; } = null!;
 
     public virtual NguoiDung NguoiYeuCau { get; set; } = null!;
+
+    public virtual NguoiDung? NguoiDuyetVt { get; set; }
+
+    public virtual NguoiDung? NguoiDuyetKt { get; set; }
 }

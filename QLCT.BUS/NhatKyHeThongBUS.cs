@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using QLCT.DAO;
 using QLCT.DTO;
@@ -38,9 +39,12 @@ namespace QLCT.BUS
         public List<NhatKyHeThongDTO> LayDanhSachNhatKy(
             string? hanhDong = null,
             int? nguoiThucHienId = null,
-            int soLuong = 100)
+            int soLuong = 100,
+            string? tuKhoa = null,
+            DateTime? tuNgay = null,
+            DateTime? denNgay = null)
         {
-            return _dao.LayDanhSachNhatKy(hanhDong, nguoiThucHienId, soLuong);
+            return _dao.LayDanhSachNhatKy(hanhDong, nguoiThucHienId, soLuong, tuKhoa, tuNgay, denNgay);
         }
 
         public List<LichSuEmailDTO> LayLichSuEmail(

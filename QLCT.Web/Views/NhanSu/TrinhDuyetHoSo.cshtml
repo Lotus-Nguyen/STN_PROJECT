@@ -1,0 +1,355 @@
+@model List<QLCT.DTO.HoSoNhanSuDTO>
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Trình duyệt Hồ sơ & Cấp tài khoản — Phòng Tổ chức – Hành chính";
+    var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
+    string trangThaiDuyet = ViewBag.TrangThaiDuyet as string ?? "TatCa";
+    bool coQuyenLapHoSo = ViewBag.CoQuyenLapHoSo == true;
+    bool coQuyenCapTaiKhoan = ViewBag.CoQuyenCapTaiKhoan == true;
+
+    int soChoGd = Model.Count(x => x.TrangThaiDuyet == "Chờ Giám đốc duyệt");
+    int soDaDuyetChoCap = Model.Count(x => x.TrangThaiDuyet == "Đã duyệt - Chờ cấp TK");
+    int soTuChoi = Model.Count(x => x.TrangThaiDuyet == "Từ chối");
+    int soDaCapTk = Model.Count(x => x.TrangThaiDuyet == "Đã cấp tài khoản");
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-building-check"></i> Phòng Tổ chức – Hành chính (PTCHC)</span>
+        <h3 class="fw-bold mb-1">Hồ sơ Nhân sự trình Giám đốc duyệt &amp; Cấp tài khoản</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Quy trình chuẩn: <strong>Trưởng phòng TC–HC lập hồ sơ (lý lịch)</strong> → <strong>Giám đốc phê duyệt</strong> → <strong>Phòng TC–HC cấp tài khoản, gán vai trò theo vị trí &amp; gửi Email</strong>.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (coQuyenLapHoSo)
+        {
+            <button type="button" class="btn btn-amber px-3 fw-semibold" data-bs-toggle="collapse" data-bs-target="#formLapHoSoCollapse" aria-expanded="true">
+                <i class="bi bi-file-earmark-person-fill me-1"></i>Lập hồ sơ trình Giám đốc duyệt
+            </button>
+        }
+        <a asp-action="TheoDoiCongTrinh" class="btn btn-outline-light px-3">
+            <i class="bi bi-person-lines-fill me-1"></i>Theo dõi NS Công trình
+        </a>
+    </div>
+</div>
+
+<!-- 4 Thẻ trạng thái quy trình -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="qlct-stat-card accent-orange">
+            <div class="small fw-bold text-uppercase text-muted">Chờ Giám đốc duyệt</div>
+            <div class="fs-2 fw-bold font-mono-tech text-warning-emphasis">@soChoGd</div>
+            <div class="small text-muted">Đã trình lên Giám đốc</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="qlct-stat-card accent-cobalt">
+            <div class="small fw-bold text-uppercase text-muted">Đã duyệt — Chờ cấp TK</div>
+            <div class="fs-2 fw-bold font-mono-tech text-primary">@soDaDuyetChoCap</div>
+            <div class="small text-muted">Sẵn sàng cấp TK &amp; gửi Email</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="qlct-stat-card accent-green">
+            <div class="small fw-bold text-uppercase text-muted">Đã cấp tài khoản</div>
+            <div class="fs-2 fw-bold font-mono-tech text-success">@soDaCapTk</div>
+            <div class="small text-muted">Đã gán role &amp; gửi Email</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="qlct-stat-card">
+            <div class="small fw-bold text-uppercase text-muted">Giám đốc từ chối</div>
+            <div class="fs-2 fw-bold font-mono-tech text-danger">@soTuChoi</div>
+            <div class="small text-muted">Cần rà soát &amp; trình duyệt lại</div>
+        </div>
+    </div>
+</div>
+
+<!-- Form Bước 2: Chỉ Trưởng phòng TC–HC (hoặc Giám đốc) lập hồ sơ trình duyệt -->
+@if (coQuyenLapHoSo)
+{
+    <div class="collapse show mb-4" id="formLapHoSoCollapse">
+        <div class="qlct-card p-4">
+            <h5 class="fw-bold mb-3 pb-2 border-bottom">
+                <i class="bi bi-file-earmark-plus-fill text-primary me-2"></i>Bước 2: Lập Hồ sơ nhân sự (lý lịch) gửi Giám đốc phê duyệt
+            </h5>
+            <form asp-action="LapHoSoTrinhDuyet" method="post">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Họ và tên nhân sự <span class="text-danger">*</span></label>
+                        <input name="HoTen" class="form-control form-control-sm" placeholder="VD: Trần Văn Kế Toán Mới" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Email cá nhân / công ty (nhận thông tin TK) <span class="text-danger">*</span></label>
+                        <input name="EmailCaNhan" type="email" class="form-control form-control-sm" placeholder="VD: nv.ketoan.moi@saotrungnam.vn" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Phòng ban công tác <span class="text-danger">*</span></label>
+                        <select name="MaPhongBan" class="form-select form-select-sm" required>
+                            <option value="">-- Chọn phòng ban --</option>
+                            @foreach (var pb in dsPhongBan)
+                            {
+                                <option value="@pb.MaPhongBan">[@pb.MaCode] @pb.TenPhongBan</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Vị trí việc làm <span class="text-danger">*</span></label>
+                        <input name="ViTriViecLam" class="form-control form-control-sm" placeholder="VD: Nhân viên Kế toán công nợ / Trưởng phòng Đấu thầu" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Vai trò đề xuất khi cấp tài khoản <span class="text-danger">*</span></label>
+                        <select name="VaiTroDeXuat" class="form-select form-select-sm" required>
+                            <option value="5">Nhân viên (màn hình tác nghiệp phòng ban)</option>
+                            <option value="4">Trưởng phòng (màn hình quản lý / phê duyệt phòng ban)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Chức danh</label>
+                        <input name="ChucDanh" class="form-control form-control-sm" placeholder="Để trống = dùng Vị trí việc làm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Số điện thoại</label>
+                        <input name="SoDienThoai" class="form-control form-control-sm" placeholder="VD: 0912345678" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Số CCCD</label>
+                        <input name="SoCccd" class="form-control form-control-sm" placeholder="12 số" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Trình độ chuyên môn</label>
+                        <input name="TrinhDoChuyenMon" class="form-control form-control-sm" placeholder="VD: Cử nhân Kế toán / Kỹ sư Xây dựng" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Giới tính</label>
+                        <select name="GioiTinh" class="form-select form-select-sm">
+                            <option value="Nam">Nam</option>
+                            <option value="Nữ">Nữ</option>
+                            <option value="Khác">Khác</option>
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold small">Ghi chú / Tóm tắt lý lịch</label>
+                        <input name="GhiChu" class="form-control form-control-sm" placeholder="Kinh nghiệm làm việc, bằng cấp hoặc đề xuất phân công..." />
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end justify-content-between gap-2">
+                        <div class="form-check">
+                            <input name="GuiDuyetNgay" value="true" checked class="form-check-input" type="checkbox" id="chkGuiDuyetNgay" />
+                            <input name="GuiDuyetNgay" value="false" type="hidden" />
+                            <label for="chkGuiDuyetNgay" class="form-check-label small fw-semibold">Gửi Giám đốc duyệt ngay</label>
+                        </div>
+                        <button type="submit" class="btn btn-navy btn-sm px-3">
+                            <i class="bi bi-send-fill me-1"></i>Lưu &amp; Trình duyệt
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- Bộ lọc trạng thái -->
+<div class="qlct-card p-3 mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            @{
+                var tabs = new[]
+                {
+                    ("TatCa", "Tất cả", "bi-list-ul"),
+                    ("Đã duyệt - Chờ cấp TK", "Đã duyệt - Chờ cấp TK", "bi-key-fill"),
+                    ("Chờ Giám đốc duyệt", "Chờ Giám đốc duyệt", "bi-hourglass-split"),
+                    ("Đã cấp tài khoản", "Đã cấp tài khoản", "bi-check-circle-fill"),
+                    ("Từ chối", "Từ chối", "bi-x-octagon"),
+                    ("Nháp", "Nháp", "bi-pencil-square")
+                };
+            }
+            @foreach (var (val, label, icon) in tabs)
+            {
+                bool active = string.Equals(trangThaiDuyet, val, StringComparison.OrdinalIgnoreCase);
+                <a asp-action="TrinhDuyetHoSo" asp-route-trangThaiDuyet="@val"
+                   class="btn btn-sm @(active ? "btn-navy" : "btn-outline-secondary") px-3">
+                    <i class="bi @icon me-1"></i>@label
+                </a>
+            }
+        </div>
+        <div class="small text-muted">Hiển thị <strong>@Model.Count</strong> hồ sơ</div>
+    </div>
+</div>
+
+<!-- Bảng hồ sơ trình duyệt & Cấp tài khoản (Bước 4 & 5) -->
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Nhân sự &amp; Liên hệ</th>
+                    <th>Phòng ban &amp; Vị trí việc làm</th>
+                    <th>Vai trò đề xuất / Đã cấp</th>
+                    <th>Trạng thái phê duyệt</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-5">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                            Chưa có hồ sơ nhân sự nào trong danh mục này.
+                        </td>
+                    </tr>
+                }
+                @foreach (var hs in Model)
+                {
+                    bool daDuyetChoCap = string.Equals(hs.TrangThaiDuyet, "Đã duyệt - Chờ cấp TK", StringComparison.OrdinalIgnoreCase) && !hs.DaCoTaiKhoan;
+                    bool coTheGuiLai = (hs.TrangThaiDuyet == "Nháp" || hs.TrangThaiDuyet == "Từ chối") && !hs.DaCoTaiKhoan;
+                    string badgeClass = hs.TrangThaiDuyet switch
+                    {
+                        "Đã duyệt - Chờ cấp TK" => "bg-primary-subtle text-primary border-primary-subtle",
+                        "Đã cấp tài khoản" or "Chính thức" => "bg-success-subtle text-success border-success-subtle",
+                        "Chờ Giám đốc duyệt" => "bg-warning-subtle text-warning-emphasis border-warning-subtle",
+                        "Từ chối" => "bg-danger-subtle text-danger border-danger-subtle",
+                        _ => "bg-secondary-subtle text-dark border-secondary-subtle"
+                    };
+
+                    <tr>
+                        <td>
+                            <div class="fw-bold">@hs.HoTen</div>
+                            <div class="small text-muted">
+                                <span class="font-mono-tech">@hs.MaNhanVien</span>
+                                @if (hs.DaCoTaiKhoan)
+                                {
+                                    <span> · TK: <code>@hs.TenDangNhap</code></span>
+                                }
+                            </div>
+                            <div class="small text-muted">@(hs.Email ?? hs.EmailCaNhan ?? "—")</div>
+                        </td>
+                        <td class="small">
+                            <div class="fw-semibold">[@(hs.MaCodePhongBan ?? "—")] @(hs.TenPhongBan ?? "Chưa phân phòng")</div>
+                            <div class="text-muted">Vị trí: <strong>@(hs.ViTriViecLam ?? hs.ChucDanh)</strong></div>
+                            @if (!string.IsNullOrWhiteSpace(hs.TenNguoiLap))
+                            {
+                                <div class="text-muted">Người lập: @hs.TenNguoiLap</div>
+                            }
+                        </td>
+                        <td>
+                            <span class="status-pill status-pill-info">@(hs.TenVaiTroDeXuat ?? (hs.VaiTroDeXuat == 4 ? "Trưởng phòng" : "Nhân viên"))</span>
+                            @if (hs.DaCoTaiKhoan)
+                            {
+                                <div class="small text-success mt-1"><i class="bi bi-check2-circle me-1"></i>Đã cấp TK hoạt động</div>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge border px-2 py-1 @badgeClass">@hs.TrangThaiDuyet</span>
+                            @if (hs.TrangThaiDuyet == "Từ chối" && !string.IsNullOrWhiteSpace(hs.LyDoTuChoi))
+                            {
+                                <div class="small text-danger mt-1"><strong>Lý do:</strong> @hs.LyDoTuChoi</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(hs.TenNguoiDuyet))
+                            {
+                                <div class="small text-muted mt-1">
+                                    Duyệt bởi: @hs.TenNguoiDuyet @(hs.NgayDuyet.HasValue ? $"({hs.NgayDuyet.Value:dd/MM HH:mm})" : "")
+                                </div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (daDuyetChoCap && coQuyenCapTaiKhoan)
+                            {
+                                <button type="button" class="btn btn-primary btn-sm fw-semibold"
+                                        data-bs-toggle="modal" data-bs-target="#modalCapTk_@hs.MaHs">
+                                    <i class="bi bi-key-fill me-1"></i>Cấp TK &amp; Gửi Email
+                                </button>
+                            }
+                            else if (coTheGuiLai && coQuyenLapHoSo)
+                            {
+                                <form asp-action="GuiTrinhGiamDoc" asp-route-id="@hs.MaHs" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-warning btn-sm fw-semibold">
+                                        <i class="bi bi-send-fill me-1"></i>Gửi Giám đốc duyệt
+                                    </button>
+                                </form>
+                            }
+                            else if (hs.TrangThaiDuyet == "Chờ Giám đốc duyệt")
+                            {
+                                <span class="small text-muted fst-italic"><i class="bi bi-lock-fill me-1"></i>Chờ Giám đốc duyệt</span>
+                            }
+                            else if (hs.DaCoTaiKhoan)
+                            {
+                                <span class="small text-success fw-semibold"><i class="bi bi-envelope-check-fill me-1"></i>Hoàn tất</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Cấp tài khoản & Gửi Email cho từng hồ sơ đã được Giám đốc phê duyệt -->
+@foreach (var hs in Model.Where(x => string.Equals(x.TrangThaiDuyet, "Đã duyệt - Chờ cấp TK", StringComparison.OrdinalIgnoreCase) && !x.DaCoTaiKhoan))
+{
+    int vaiTroMacDinh = hs.VaiTroDeXuat is 4 or 5 ? hs.VaiTroDeXuat.Value : 5;
+    <div class="modal fade" id="modalCapTk_@hs.MaHs" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-action="CapTaiKhoanTchc" method="post">
+                    <input type="hidden" name="MaHs" value="@hs.MaHs" />
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-key-fill me-2"></i>Cấp tài khoản &amp; Gửi Email
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="p-2 bg-light rounded border small mb-3">
+                            <div><strong>Nhân sự:</strong> @hs.HoTen (<code>@hs.MaNhanVien</code>)</div>
+                            <div><strong>Phòng ban:</strong> [@hs.MaCodePhongBan] @hs.TenPhongBan</div>
+                            <div><strong>Vị trí việc làm:</strong> @(hs.ViTriViecLam ?? hs.ChucDanh)</div>
+                            <div class="text-success mt-1"><i class="bi bi-patch-check-fill me-1"></i>Giám đốc đã phê duyệt (@(hs.TenNguoiDuyet ?? "Giám đốc"))</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Tên đăng nhập (Username) <span class="text-danger">*</span></label>
+                            <input name="TenDangNhap" class="form-control font-mono-tech" placeholder="VD: nv_ketoan_moi" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Email gửi thông tin tài khoản <span class="text-danger">*</span></label>
+                            <input name="Email" type="email" value="@hs.EmailCaNhan" class="form-control" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Gán vai trò tương ứng vị trí việc làm <span class="text-danger">*</span></label>
+                            <select name="MaVaiTro" class="form-select" required>
+                                <option value="5" selected="@(vaiTroMacDinh == 5)">Nhân viên (màn hình tác nghiệp phòng ban)</option>
+                                <option value="4" selected="@(vaiTroMacDinh == 4)">Trưởng phòng (màn hình quản lý / phê duyệt phòng ban)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Mật khẩu khởi tạo</label>
+                            <input name="MatKhau" type="text" class="form-control font-mono-tech" placeholder="Để trống = hệ thống tự sinh mật khẩu mạnh" />
+                        </div>
+                        <div class="form-check mb-2">
+                            <input name="GuiEmailThongBao" value="true" checked class="form-check-input" type="checkbox" id="mail_@hs.MaHs" />
+                            <input name="GuiEmailThongBao" value="false" type="hidden" />
+                            <label for="mail_@hs.MaHs" class="form-check-label small fw-semibold">
+                                Tự động gửi Email thông tin đăng nhập cho nhân sự
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input name="DungHopThuGiaLap" value="true" checked class="form-check-input" type="checkbox" id="sim_@hs.MaHs" />
+                            <input name="DungHopThuGiaLap" value="false" type="hidden" />
+                            <label for="sim_@hs.MaHs" class="form-check-label small text-muted">
+                                Lưu tệp email vào Hộp thư kiểm thử (<code>TestMailbox/*.eml</code>)
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-check-circle-fill me-1"></i>Xác nhận Cấp TK &amp; Gửi Email
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

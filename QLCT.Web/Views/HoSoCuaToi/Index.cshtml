@@ -1,0 +1,329 @@
+@model QLCT.DTO.HoSoNhanSuDTO?
+@using QLCT.DTO
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = "Hồ sơ cá nhân & Tự khai CV";
+    var user = ViewBag.CurrentUser as NguoiDungResponseDTO;
+    string trangThaiDuyet = Model?.TrangThaiDuyet ?? "Nháp";
+    bool choPhepSua = string.Equals(trangThaiDuyet, "Nháp", StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(trangThaiDuyet, "Từ chối", StringComparison.OrdinalIgnoreCase);
+    bool daCoCv = !string.IsNullOrWhiteSpace(Model?.DuongDanCv);
+    string tenFileCv = daCoCv ? System.IO.Path.GetFileName(Model!.DuongDanCv!) : string.Empty;
+
+    bool duHoTen = !string.IsNullOrWhiteSpace(Model?.HoTen);
+    bool duNgaySinh = Model?.NgaySinh != null;
+    bool duCccd = !string.IsNullOrWhiteSpace(Model?.SoCccd);
+    bool duSdt = !string.IsNullOrWhiteSpace(Model?.SoDienThoai);
+    bool duDiaChi = !string.IsNullOrWhiteSpace(Model?.DiaChi);
+    bool duTrinhDo = !string.IsNullOrWhiteSpace(Model?.TrinhDoChuyenMon);
+    bool sanSangGuiDuyet = choPhepSua && duHoTen && duNgaySinh && duCccd && duSdt && duDiaChi && duTrinhDo && daCoCv;
+
+    string pillClass = trangThaiDuyet switch
+    {
+        "Chính thức" => "status-pill-success",
+        "Chờ duyệt" => "status-pill-info",
+        "Từ chối" => "status-pill-danger",
+        _ => "status-pill-warning"
+    };
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-person-vcard-fill"></i> Vòng đời Tài khoản &amp; Hồ sơ tự khai</span>
+        <h3 class="fw-bold mb-1">Hồ sơ cá nhân của tôi</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Tài khoản <strong class="text-white">@(Model?.TenDangNhap ?? user?.TenDangNhap)</strong>
+            @if (!string.IsNullOrWhiteSpace(Model?.TenPhongBan))
+            {
+                <span> · @Model.TenPhongBan (@Model.MaCodePhongBan)</span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model?.MaNhanVien))
+            {
+                <span> · Mã NV: <strong class="text-white">@Model.MaNhanVien</strong></span>
+            }
+        </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="status-pill @pillClass px-3 py-2">
+            <i class="bi bi-patch-check-fill me-1"></i>Trạng thái duyệt: @trangThaiDuyet
+        </span>
+        <a asp-controller="DuAnCuaToi" asp-action="Index" class="btn btn-outline-light btn-sm px-3">
+            <i class="bi bi-easel2 me-1"></i>Dự án của tôi
+        </a>
+    </div>
+</div>
+
+@if (Model == null)
+{
+    <div class="qlct-card p-4 text-center">
+        <i class="bi bi-person-exclamation fs-1 text-warning"></i>
+        <h5 class="fw-bold mt-2">Chưa tìm thấy hồ sơ nhân sự gắn với tài khoản này</h5>
+        <p class="text-muted mb-0">@(ViewBag.Warning ?? "Vui lòng liên hệ Giám đốc hoặc Trưởng phòng để khởi tạo hồ sơ nhân sự.")</p>
+    </div>
+}
+else
+{
+    <!-- Thanh tiến trình vòng đời hồ sơ -->
+    <div class="qlct-card p-3 mb-4">
+        <div class="row text-center g-2 align-items-center small">
+            <div class="col-md-4">
+                <div class="p-2 rounded-3 @(trangThaiDuyet is "Nháp" or "Từ chối" ? "bg-warning-subtle border border-warning" : "bg-light text-muted")">
+                    <div class="fw-bold">Bước 1: Tự khai &amp; Upload CV</div>
+                    <div class="small">Điền lý lịch cá nhân và đính kèm CV (.pdf/.docx)</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-2 rounded-3 @(trangThaiDuyet == "Chờ duyệt" ? "bg-info-subtle border border-info" : "bg-light text-muted")">
+                    <div class="fw-bold">Bước 2: Chờ phê duyệt</div>
+                    <div class="small">Giám đốc / Trưởng phòng kiểm tra &amp; xác nhận</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-2 rounded-3 @(trangThaiDuyet == "Chính thức" ? "bg-success-subtle border border-success" : "bg-light text-muted")">
+                    <div class="fw-bold">Bước 3: Hồ sơ Chính thức</div>
+                    <div class="small">Mở khóa quyền tham gia công trình công ty</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo theo trạng thái duyệt -->
+    @if (trangThaiDuyet == "Từ chối")
+    {
+        <div class="alert alert-danger d-flex gap-3 align-items-start mb-4">
+            <i class="bi bi-x-octagon-fill fs-4 mt-1"></i>
+            <div>
+                <div class="fw-bold">Hồ sơ đã bị từ chối — Vui lòng chỉnh sửa và gửi duyệt lại</div>
+                <div class="mt-1">
+                    <strong>Lý do từ chối:</strong> @(string.IsNullOrWhiteSpace(Model.LyDoTuChoi) ? "Chưa ghi rõ lý do." : Model.LyDoTuChoi)
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.TenNguoiDuyet) || Model.NgayDuyet.HasValue)
+                {
+                    <div class="small text-muted mt-1">
+                        Phản hồi bởi <strong>@(Model.TenNguoiDuyet ?? "Người duyệt")</strong>
+                        @(Model.NgayDuyet.HasValue ? $"lúc {Model.NgayDuyet.Value:dd/MM/yyyy HH:mm}" : "")
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else if (trangThaiDuyet == "Chờ duyệt")
+    {
+        <div class="alert alert-info d-flex gap-3 align-items-center mb-4">
+            <i class="bi bi-hourglass-split fs-4"></i>
+            <div>
+                <div class="fw-bold">Hồ sơ đang chờ Giám đốc / Trưởng phòng phê duyệt</div>
+                <div class="small">Biểu mẫu tạm khóa chỉnh sửa trong khi chờ kiểm duyệt. Bạn sẽ nhận được Email ngay khi hồ sơ được duyệt hoặc yêu cầu bổ sung.</div>
+            </div>
+        </div>
+    }
+    else if (trangThaiDuyet == "Chính thức")
+    {
+        <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+            <div class="d-flex gap-3 align-items-center">
+                <i class="bi bi-check-circle-fill fs-4"></i>
+                <div>
+                    <div class="fw-bold">Hồ sơ của bạn đã được phê duyệt Chính thức!</div>
+                    <div class="small">
+                        @if (!string.IsNullOrWhiteSpace(Model.TenNguoiDuyet) || Model.NgayDuyet.HasValue)
+                        {
+                            <span>Người duyệt: <strong>@(Model.TenNguoiDuyet ?? "Ban quản lý")</strong> @(Model.NgayDuyet.HasValue ? $"· {Model.NgayDuyet.Value:dd/MM/yyyy HH:mm}" : "")</span>
+                        }
+                        else
+                        {
+                            <span>Bạn đã có đầy đủ điều kiện để được phân công vào các công trình của công ty.</span>
+                        }
+                    </div>
+                </div>
+            </div>
+            <a asp-controller="DuAnCuaToi" asp-action="Index" class="btn btn-success btn-sm px-3">
+                <i class="bi bi-easel2-fill me-1"></i>Mở Dự án của tôi
+            </a>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- Cột trái: Form tự khai thông tin cá nhân -->
+        <div class="col-lg-8">
+            <div class="qlct-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                    <div>
+                        <h5 class="fw-bold mb-0"><i class="bi bi-card-list me-2 text-primary"></i>Thông tin lý lịch tự khai</h5>
+                        <div class="small text-muted">Điền đầy đủ các trường có dấu <span class="text-danger">*</span> trước khi gửi phê duyệt.</div>
+                    </div>
+                    @if (!choPhepSua)
+                    {
+                        <span class="badge bg-secondary"><i class="bi bi-lock-fill me-1"></i>Chỉ xem</span>
+                    }
+                </div>
+
+                <!-- Khối thông tin tổ chức (chỉ đọc) -->
+                <div class="row g-2 p-3 rounded-3 mb-4" style="background: #F8FAFC; border: 1px solid #E2E8F0;">
+                    <div class="col-md-3">
+                        <div class="small text-muted">Mã nhân viên</div>
+                        <div class="fw-bold font-mono-tech">@Model.MaNhanVien</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted">Phòng ban trực thuộc</div>
+                        <div class="fw-semibold">@(Model.TenPhongBan ?? "Chưa phân phòng")</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small text-muted">Cấp bậc / Chức danh</div>
+                        <div class="fw-semibold">@Model.CapBac · @Model.ChucDanh</div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="small text-muted">Vai trò</div>
+                        <span class="status-pill status-pill-info">@Model.TenVaiTro</span>
+                    </div>
+                </div>
+
+                <form asp-action="CapNhat" method="post">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Họ và tên <span class="text-danger">*</span></label>
+                            <input type="text" name="HoTen" value="@Model.HoTen" class="form-control" required readonly="@(!choPhepSua)" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small">Ngày sinh <span class="text-danger">*</span></label>
+                            <input type="date" name="NgaySinh" value="@(Model.NgaySinh?.ToString("yyyy-MM-dd"))" class="form-control" required readonly="@(!choPhepSua)" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small">Giới tính</label>
+                            <select name="GioiTinh" class="form-select" disabled="@(!choPhepSua)">
+                                <option value="">-- Chọn --</option>
+                                <option value="Nam" selected="@(Model.GioiTinh == "Nam")">Nam</option>
+                                <option value="Nữ" selected="@(Model.GioiTinh == "Nữ")">Nữ</option>
+                                <option value="Khác" selected="@(Model.GioiTinh == "Khác")">Khác</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Số CCCD (12 chữ số) <span class="text-danger">*</span></label>
+                            <input type="text" name="SoCccd" value="@Model.SoCccd" class="form-control" maxlength="12" placeholder="VD: 079099001234" required readonly="@(!choPhepSua)" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Số điện thoại <span class="text-danger">*</span></label>
+                            <input type="text" name="SoDienThoai" value="@Model.SoDienThoai" class="form-control" placeholder="VD: 0909123456" required readonly="@(!choPhepSua)" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Email cá nhân</label>
+                            <input type="email" name="EmailCaNhan" value="@(Model.EmailCaNhan ?? Model.Email)" class="form-control" placeholder="ten@email.com" readonly="@(!choPhepSua)" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Địa chỉ liên hệ <span class="text-danger">*</span></label>
+                            <input type="text" name="DiaChi" value="@Model.DiaChi" class="form-control" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP" required readonly="@(!choPhepSua)" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Trình độ chuyên môn / Bằng cấp <span class="text-danger">*</span></label>
+                            <input type="text" name="TrinhDoChuyenMon" value="@Model.TrinhDoChuyenMon" class="form-control" placeholder="VD: Kỹ sư Xây dựng Dân dụng — Đại học Bách Khoa TP.HCM" required readonly="@(!choPhepSua)" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Ghi chú bổ sung / Kinh nghiệm nổi bật</label>
+                            <textarea name="GhiChu" rows="3" class="form-control" placeholder="Chứng chỉ hành nghề, kinh nghiệm giám sát hoặc thi công..." readonly="@(!choPhepSua)">@Model.GhiChu</textarea>
+                        </div>
+                    </div>
+
+                    @if (choPhepSua)
+                    {
+                        <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                            <button type="submit" class="btn btn-navy px-4">
+                                <i class="bi bi-save-fill me-1"></i>Lưu bản nháp hồ sơ
+                            </button>
+                        </div>
+                    }
+                </form>
+            </div>
+        </div>
+
+        <!-- Cột phải: Upload CV + Gửi yêu cầu phê duyệt -->
+        <div class="col-lg-4 d-flex flex-column gap-4">
+            <!-- Card Upload CV -->
+            <div class="qlct-card p-4">
+                <h5 class="fw-bold mb-1"><i class="bi bi-file-earmark-pdf-fill me-2 text-danger"></i>Tệp CV đính kèm</h5>
+                <p class="small text-muted mb-3">Hỗ trợ định dạng <strong>PDF (.pdf)</strong> hoặc <strong>Word (.docx)</strong>, tối đa <strong>5 MB</strong>.</p>
+
+                @if (daCoCv)
+                {
+                    <div class="p-3 rounded-3 mb-3 d-flex align-items-center justify-content-between gap-2"
+                         style="background: #ECFDF5; border: 1px solid #A7F3D0;">
+                        <div class="text-truncate">
+                            <div class="small fw-bold text-success"><i class="bi bi-check-circle-fill me-1"></i>Đã tải lên CV</div>
+                            <div class="small text-dark text-truncate" title="@tenFileCv">@tenFileCv</div>
+                        </div>
+                        <a asp-action="TaiCv" asp-route-id="@Model.MaHs" class="btn btn-outline-success btn-sm text-nowrap">
+                            <i class="bi bi-download me-1"></i>Tải CV
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <div class="p-3 rounded-3 mb-3 text-center" style="background: #FFFBEB; border: 1px dashed #F59E0B;">
+                        <i class="bi bi-cloud-arrow-up fs-3 text-warning"></i>
+                        <div class="small fw-semibold text-dark mt-1">Chưa có tệp CV nào</div>
+                        <div class="small text-muted">Bắt buộc tải CV trước khi gửi phê duyệt</div>
+                    </div>
+                }
+
+                @if (choPhepSua)
+                {
+                    <form asp-action="UploadCv" method="post" enctype="multipart/form-data">
+                        <div class="mb-2">
+                            <input type="file" name="cvFile" class="form-control form-control-sm" accept=".pdf,.docx" required />
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100 fw-semibold">
+                            <i class="bi bi-upload me-1"></i>@(daCoCv ? "Tải lên CV mới (Thay thế)" : "Tải lên tệp CV")
+                        </button>
+                    </form>
+                }
+            </div>
+
+            <!-- Card Điều kiện & Gửi phê duyệt -->
+            <div class="qlct-card p-4">
+                <h5 class="fw-bold mb-2"><i class="bi bi-send-check-fill me-2 text-success"></i>Gửi yêu cầu phê duyệt</h5>
+                <ul class="list-unstyled small mb-3">
+                    <li class="mb-1">
+                        <i class="bi @(duHoTen && duNgaySinh ? "bi-check-circle-fill text-success" : "bi-circle text-muted") me-1"></i>
+                        Họ tên &amp; Ngày sinh
+                    </li>
+                    <li class="mb-1">
+                        <i class="bi @(duCccd && duSdt ? "bi-check-circle-fill text-success" : "bi-circle text-muted") me-1"></i>
+                        Số CCCD &amp; Số điện thoại
+                    </li>
+                    <li class="mb-1">
+                        <i class="bi @(duDiaChi && duTrinhDo ? "bi-check-circle-fill text-success" : "bi-circle text-muted") me-1"></i>
+                        Địa chỉ &amp; Trình độ chuyên môn
+                    </li>
+                    <li>
+                        <i class="bi @(daCoCv ? "bi-check-circle-fill text-success" : "bi-circle text-muted") me-1"></i>
+                        Đã tải lên tệp CV (PDF / DOCX)
+                    </li>
+                </ul>
+
+                @if (choPhepSua)
+                {
+                    <form asp-action="GuiDuyet" method="post"
+                          onsubmit="return confirm('Xác nhận gửi hồ sơ tự khai và CV lên Giám đốc / Trưởng phòng phê duyệt? Trong lúc chờ duyệt bạn sẽ không thể chỉnh sửa.');">
+                        <button type="submit" class="btn @(sanSangGuiDuyet ? "btn-amber" : "btn-outline-secondary") w-100 fw-bold py-2">
+                            <i class="bi bi-send-fill me-1"></i>Gửi yêu cầu phê duyệt
+                        </button>
+                    </form>
+                    @if (!sanSangGuiDuyet)
+                    {
+                        <div class="small text-muted mt-2">
+                            <i class="bi bi-info-circle me-1"></i>Hãy bấm <strong>Lưu bản nháp hồ sơ</strong> và tải CV đủ các mục trên trước khi gửi duyệt.
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="small text-muted">
+                        Hồ sơ đang ở trạng thái <strong>@trangThaiDuyet</strong> nên nút gửi duyệt tạm đóng.
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}

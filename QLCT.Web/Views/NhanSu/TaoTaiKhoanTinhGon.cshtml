@@ -1,0 +1,115 @@
+@model QLCT.DTO.TaoTaiKhoanTinhGonDTO
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Khởi tạo Tài khoản Tinh gọn";
+    bool laGiamDoc = (ViewBag.LaGiamDoc as bool?) ?? false;
+    var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
+    string? tenPbManager = ViewBag.TenPhongBanCuaManager as string;
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag">
+            <i class="bi bi-person-plus-fill"></i>
+            @(laGiamDoc ? "Giám đốc — Khởi tạo Manager / Nhân viên" : $"Manager ({tenPbManager}) — Khởi tạo Nhân viên phòng mình")
+        </span>
+        <h3 class="fw-bold mb-1">Khởi tạo Tài khoản Tinh gọn (Chọn Phòng ban qua Combobox)</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Chỉ cần nhập thông tin định danh cơ bản và chọn phòng ban. Hệ thống tự tạo tài khoản (băm PBKDF2), lập hồ sơ ở trạng thái <strong>Nháp</strong> và gửi Email thông báo.
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-light btn-sm px-3">
+        <i class="bi bi-arrow-left me-1"></i>Quay lại Nhân sự
+    </a>
+</div>
+
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-danger small">@ViewBag.Error</div>
+}
+
+<div class="qlct-card p-4" style="max-width: 760px;">
+    <form asp-action="TaoTaiKhoanTinhGon" method="post">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Họ và tên <span class="text-danger">*</span></label>
+                <input asp-for="HoTen" class="form-control" placeholder="VD: Trần Văn Đấu Thầu" required />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Tên đăng nhập <span class="text-danger">*</span></label>
+                <input asp-for="TenDangNhap" class="form-control" placeholder="VD: mgr_dauthau hoặc nv_thicong01" required />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Email nhận thông báo <span class="text-danger">*</span></label>
+                <input asp-for="Email" type="email" class="form-control" placeholder="VD: dauthau@saotrungnam.vn" required />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Mật khẩu ban đầu (tùy chọn)</label>
+                <input asp-for="MatKhau" type="password" class="form-control" placeholder="Bỏ trống để hệ thống tự sinh mạnh" />
+                <div class="form-text">Luôn lưu dạng băm một chiều <code>PBKDF2</code>.</div>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Vai trò hệ thống <span class="text-danger">*</span></label>
+                @if (laGiamDoc)
+                {
+                    <select asp-for="VaiTro" class="form-select">
+                        <option value="Manager">Manager (Trưởng phòng)</option>
+                        <option value="NhanVien">NhanVien (Nhân viên phòng ban)</option>
+                    </select>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="VaiTro" value="NhanVien" />
+                    <input class="form-control bg-light" value="NhanVien (Manager chỉ được tạo Nhân viên)" readonly />
+                }
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small">Phòng ban (Combobox) <span class="text-danger">*</span></label>
+                @if (laGiamDoc)
+                {
+                    <select asp-for="MaPhongBan" class="form-select" required>
+                        <option value="">-- Chọn phòng ban --</option>
+                        @foreach (var pb in dsPhongBan)
+                        {
+                            <option value="@pb.MaPhongBan">@pb.TenPhongBan (@pb.MaCode)</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="MaPhongBan" />
+                    <input class="form-control bg-light" value="@(tenPbManager ?? "Phòng ban của bạn") (Cố định theo Data Scope)" readonly />
+                }
+            </div>
+
+            <div class="col-md-12">
+                <label class="form-label fw-semibold small">Chức danh ban đầu (tùy chọn)</label>
+                <input asp-for="ChucDanh" class="form-control" placeholder="VD: Trưởng phòng Đấu thầu / Kỹ sư hiện trường / Kế toán viên..." />
+            </div>
+
+            <div class="col-12">
+                <div class="form-check">
+                    <input asp-for="GuiEmailThongBao" class="form-check-input" type="checkbox" />
+                    <label asp-for="GuiEmailThongBao" class="form-check-label small">
+                        Gửi Email thông báo thông tin đăng nhập tới nhân sự
+                    </label>
+                </div>
+                <div class="form-check mt-1">
+                    <input asp-for="DungHopThuGiaLap" class="form-check-input" type="checkbox" />
+                    <label asp-for="DungHopThuGiaLap" class="form-check-label small text-muted">
+                        Dùng hộp thư kiểm thử cục bộ (xuất file <code>.eml</code> trong <code>TestMailbox/</code> khi chưa cấu hình SMTP thật)
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-amber px-4">
+                <i class="bi bi-check2-circle me-1"></i>Khởi tạo tài khoản &amp; tạo hồ sơ Nháp
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary px-3">Hủy</a>
+        </div>
+    </form>
+</div>

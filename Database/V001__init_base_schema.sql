@@ -1,4 +1,8 @@
 -- =======================================================
+-- V001 — KHỞI TẠO LƯỢC ĐỒ GỐC (CHỈ CHẠY TRÊN DATABASE TRẮNG MỚI TẠO)
+-- Lưu ý: Nếu database STN_QLCongTrinh đã tồn tại các bảng (kiểm tra
+--        SELECT * FROM schema_migrations), KHÔNG chạy lại file này!
+-- =======================================================
 -- 1. Bảng vai trò (VaiTro)
 -- =======================================================
 Create Table vai_tro (

@@ -9,9 +9,9 @@ namespace QLCT.DAO
 {
     public class PhongBanDAO
     {
-        private readonly ProjectQlcongTrinhLtcsdlContext _context;
+        private readonly ProjectQlcongTrinhSTNContext _context;
 
-        public PhongBanDAO(ProjectQlcongTrinhLtcsdlContext context)
+        public PhongBanDAO(ProjectQlcongTrinhSTNContext context)
         {
             _context = context;
         }

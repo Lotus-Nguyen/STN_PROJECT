@@ -1,0 +1,253 @@
+@model List<QLCT.DTO.HoSoNhanSuDTO>
+@using QLCT.DTO
+@using QLCT.Web.Services
+@{
+    ViewData["Title"] = "Phê duyệt Hồ sơ Nhân sự tự khai";
+    var currentUser = ViewBag.CurrentUser as NguoiDungResponseDTO ?? SessionHelper.GetUser(Context.Session);
+    string trangThaiDuyet = ViewBag.TrangThaiDuyet as string ?? (SessionHelper.IsGiamDoc(currentUser) ? "Chờ Giám đốc duyệt" : "Chờ duyệt");
+    bool laGiamDoc = SessionHelper.IsGiamDoc(currentUser);
+    bool xemToanCongTy = laGiamDoc || SessionHelper.IsPhongToChucHanhChinh(currentUser);
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag">
+            <i class="bi bi-patch-check-fill"></i>
+            Phần 3 — @(xemToanCongTy ? "Phạm vi Toàn công ty" : $"Phạm vi {currentUser?.TenPhongBan ?? "Phòng ban"}")
+        </span>
+        <h3 class="fw-bold mb-1">Phê duyệt Hồ sơ tự khai &amp; CV Nhân sự</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            @(laGiamDoc
+                ? "Giám đốc xem hồ sơ tự khai, tải CV và phê duyệt / từ chối hồ sơ của Manager và Nhân viên trên toàn bộ 5 phòng ban."
+                : "Trưởng phòng kiểm tra hồ sơ tự khai, tải CV và phê duyệt / từ chối hồ sơ của Nhân viên trong phạm vi phòng ban được giao.")
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (laGiamDoc)
+        {
+            <a asp-action="TaoTruongPhongTchc" class="btn btn-amber px-3">
+                <i class="bi bi-person-badge-fill me-1"></i>Tạo TP Tổ chức – Hành chính
+            </a>
+        }
+        @if (xemToanCongTy)
+        {
+            <a asp-action="TrinhDuyetHoSo" class="btn btn-outline-light px-3">
+                <i class="bi bi-key-fill me-1"></i>Theo dõi Trình duyệt &amp; Cấp TK
+            </a>
+        }
+        <a asp-action="Index" class="btn btn-outline-light px-3">
+            <i class="bi bi-arrow-left me-1"></i>Danh sách Nhân sự
+        </a>
+    </div>
+</div>
+
+<!-- Bộ lọc trạng thái duyệt -->
+<div class="qlct-card p-3 mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            @{
+                var tabs = new[]
+                {
+                    ("Chờ Giám đốc duyệt", "Chờ Giám đốc duyệt (TC–HC)", "bi-person-lines-fill"),
+                    ("Đã duyệt - Chờ cấp TK", "Đã duyệt - Chờ cấp TK", "bi-key-fill"),
+                    ("Đã cấp tài khoản", "Đã cấp tài khoản", "bi-check-circle-fill"),
+                    ("Chờ duyệt", "Chờ duyệt (Tự khai)", "bi-hourglass-split"),
+                    ("Từ chối", "Từ chối", "bi-x-octagon"),
+                    ("Chính thức", "Chính thức", "bi-patch-check"),
+                    ("TatCa", "Tất cả", "bi-list-ul")
+                };
+            }
+            @foreach (var (val, label, icon) in tabs)
+            {
+                bool active = string.Equals(trangThaiDuyet, val, StringComparison.OrdinalIgnoreCase);
+                <a asp-action="DuyetHoSo" asp-route-trangThaiDuyet="@val"
+                   class="btn btn-sm @(active ? "btn-navy" : "btn-outline-secondary") px-3">
+                    <i class="bi @icon me-1"></i>@label
+                </a>
+            }
+        </div>
+        <div class="small text-muted">
+            Tìm thấy <strong>@Model.Count</strong> hồ sơ
+        </div>
+    </div>
+</div>
+
+<!-- Bảng danh sách hồ sơ -->
+<div class="qlct-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover qlct-table mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Nhân sự &amp; Tài khoản</th>
+                    <th>Phòng ban &amp; Vai trò</th>
+                    <th>Thông tin tự khai</th>
+                    <th>Tệp CV</th>
+                    <th>Trạng thái duyệt</th>
+                    <th class="text-end">Thao tác phê duyệt</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-5">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                            Không có hồ sơ nhân sự nào ở trạng thái <strong>@(trangThaiDuyet == "TatCa" ? "đã chọn" : trangThaiDuyet)</strong>.
+                        </td>
+                    </tr>
+                }
+                @foreach (var hs in Model)
+                {
+                    bool coCv = !string.IsNullOrWhiteSpace(hs.DuongDanCv);
+                    string tenFileCv = coCv ? System.IO.Path.GetFileName(hs.DuongDanCv!) : string.Empty;
+                    bool laChinhMinh = currentUser != null && hs.MaNd == currentUser.MaNd;
+                    bool laChoGdDuyet = string.Equals(hs.TrangThaiDuyet, "Chờ Giám đốc duyệt", StringComparison.OrdinalIgnoreCase);
+                    bool laChoDuyetTuKhai = string.Equals(hs.TrangThaiDuyet, "Chờ duyệt", StringComparison.OrdinalIgnoreCase);
+                    bool coTheDuyet = ((laChoGdDuyet && laGiamDoc) || laChoDuyetTuKhai) && !laChinhMinh;
+                    string badgeClass = hs.TrangThaiDuyet switch
+                    {
+                        "Chính thức" or "Đã cấp tài khoản" => "bg-success-subtle text-success border-success-subtle",
+                        "Đã duyệt - Chờ cấp TK" => "bg-primary-subtle text-primary border-primary-subtle",
+                        "Chờ Giám đốc duyệt" or "Chờ duyệt" => "bg-warning-subtle text-warning-emphasis border-warning-subtle",
+                        "Từ chối" => "bg-danger-subtle text-danger border-danger-subtle",
+                        _ => "bg-secondary-subtle text-dark border-secondary-subtle"
+                    };
+
+                    <tr>
+                        <td>
+                            <div class="fw-bold">@hs.HoTen</div>
+                            <div class="small text-muted">
+                                <span class="font-mono-tech">@hs.MaNhanVien</span>
+                                @if (!string.IsNullOrWhiteSpace(hs.TenDangNhap))
+                                {
+                                    <span> · <code>@hs.TenDangNhap</code></span>
+                                }
+                            </div>
+                            <div class="small text-muted">@(hs.Email ?? hs.EmailCaNhan ?? "—")</div>
+                        </td>
+                        <td>
+                            <div class="small fw-semibold">@(hs.TenPhongBan ?? "Chưa phân phòng")</div>
+                            <div class="mt-1">
+                                <span class="status-pill status-pill-info">@(hs.DaCoTaiKhoan ? hs.TenVaiTro : $"Đề xuất: {hs.TenVaiTroDeXuat ?? (hs.VaiTroDeXuat == 4 ? "Trưởng phòng" : "Nhân viên")}")</span>
+                                <span class="small text-muted ms-1">@(hs.ViTriViecLam ?? hs.ChucDanh)</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(hs.TenNguoiLap))
+                            {
+                                <div class="small text-muted mt-1"><i class="bi bi-pencil me-1"></i>Lập bởi: @hs.TenNguoiLap</div>
+                            }
+                        </td>
+                        <td class="small">
+                            <div><strong>Ngày sinh:</strong> @(hs.NgaySinh?.ToString("dd/MM/yyyy") ?? "—") · <strong>CCCD:</strong> @(hs.SoCccd ?? "—")</div>
+                            <div><strong>SĐT:</strong> @(hs.SoDienThoai ?? "—") · <strong>Trình độ:</strong> @(hs.TrinhDoChuyenMon ?? "—")</div>
+                            @if (!string.IsNullOrWhiteSpace(hs.DiaChi))
+                            {
+                                <div class="text-muted text-truncate" style="max-width: 280px;" title="@hs.DiaChi">
+                                    <i class="bi bi-geo-alt me-1"></i>@hs.DiaChi
+                                </div>
+                            }
+                        </td>
+                        <td>
+                            @if (coCv)
+                            {
+                                <a asp-action="TaiCv" asp-route-id="@hs.MaHs" class="btn btn-outline-primary btn-sm text-nowrap" title="@tenFileCv">
+                                    <i class="bi bi-file-earmark-arrow-down-fill me-1"></i>Xem / Tải CV
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="text-muted small fst-italic">Chưa tải CV</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge border px-2 py-1 @badgeClass">@hs.TrangThaiDuyet</span>
+                            @if (hs.TrangThaiDuyet == "Từ chối" && !string.IsNullOrWhiteSpace(hs.LyDoTuChoi))
+                            {
+                                <div class="small text-danger mt-1" style="max-width: 220px;">
+                                    <strong>Lý do:</strong> @hs.LyDoTuChoi
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(hs.TenNguoiDuyet) || hs.NgayDuyet.HasValue)
+                            {
+                                <div class="small text-muted mt-1">
+                                    @(hs.TenNguoiDuyet ?? "") @(hs.NgayDuyet.HasValue ? $"({hs.NgayDuyet.Value:dd/MM HH:mm})" : "")
+                                </div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (coTheDuyet)
+                            {
+                                <form asp-action="PheDuyet" asp-route-id="@hs.MaHs" method="post" class="d-inline"
+                                      onsubmit="return confirm('Xác nhận PHÊ DUYỆT hồ sơ của @hs.HoTen?');">
+                                    <input type="hidden" name="trangThaiDuyet" value="@trangThaiDuyet" />
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="bi bi-check-lg me-1"></i>Phê duyệt
+                                    </button>
+                                </form>
+                                <button type="button" class="btn btn-outline-danger btn-sm ms-1"
+                                        data-bs-toggle="modal" data-bs-target="#modalTuChoiHoSo"
+                                        data-mahs="@hs.MaHs"
+                                        data-hoten="@hs.HoTen @(string.IsNullOrWhiteSpace(hs.TenDangNhap) ? $"({hs.MaNhanVien})" : $"({hs.TenDangNhap})")">
+                                    <i class="bi bi-x-lg me-1"></i>Từ chối
+                                </button>
+                            }
+                            else if (laChinhMinh)
+                            {
+                                <span class="badge bg-light text-muted border">Hồ sơ của bạn</span>
+                            }
+                            else
+                            {
+                                <a asp-action="Edit" asp-route-id="@hs.MaHs" class="btn btn-outline-secondary btn-sm">
+                                    <i class="bi bi-eye me-1"></i>Chi tiết
+                                </a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Từ chối hồ sơ kèm lý do bắt buộc -->
+<div class="modal fade" id="modalTuChoiHoSo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-x-octagon-fill me-2"></i>Từ chối hồ sơ tự khai</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="TuChoi" method="post">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="id" id="tcMaHs" />
+                    <input type="hidden" name="trangThaiDuyet" value="@trangThaiDuyet" />
+                    <p class="small text-muted mb-2">
+                        Hồ sơ sẽ chuyển về trạng thái <strong>Từ chối</strong> để nhân sự biết lý do, chỉnh sửa thông tin / tải lại CV và gửi duyệt lại.
+                    </p>
+                    <div class="fw-bold mb-3" id="tcHoTen">—</div>
+                    <div>
+                        <label class="form-label fw-semibold small">Lý do từ chối <span class="text-danger">*</span></label>
+                        <textarea name="lyDoTuChoi" class="form-control" rows="3" minlength="5" required
+                                  placeholder="VD: Thiếu bản scan bằng cấp trong CV, sai định dạng số CCCD..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger px-4">Xác nhận từ chối</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const modalTc = document.getElementById('modalTuChoiHoSo');
+        if (modalTc) {
+            modalTc.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('tcMaHs').value = btn.getAttribute('data-mahs');
+                document.getElementById('tcHoTen').textContent = btn.getAttribute('data-hoten');
+            });
+        }
+    </script>
+}

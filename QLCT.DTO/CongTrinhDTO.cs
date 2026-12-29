@@ -24,6 +24,7 @@ namespace QLCT.DTO
         public int? NguoiTaoId { get; set; }
         public int? NguoiQuanLyId { get; set; }
         public string? TenNguoiQuanLy { get; set; }
+        public string? MaGoiThau { get; set; }
     }
 
     // Dùng để phân công và xem Ban chỉ huy công trường

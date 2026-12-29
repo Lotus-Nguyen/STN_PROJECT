@@ -27,11 +27,19 @@ public partial class NguoiDung
 
     public int PhienBanPhien { get; set; } = 1;
 
+    public bool LaTaiKhoanCoDinh { get; set; } = false;
+
     public virtual ICollection<CongTrinh> CongTrinhs { get; set; } = new List<CongTrinh>();
 
     public virtual ICollection<CongTrinh> CongTrinhQuanLys { get; set; } = new List<CongTrinh>();
 
     public virtual HoSoNhanSu? HoSoNhanSu { get; set; }
+
+    public virtual ICollection<HoSoNhanSu> HoSoNhanSuNguoiDuyets { get; set; } = new List<HoSoNhanSu>();
+
+    public virtual ICollection<PasswordResetToken> PasswordResetTokens { get; set; } = new List<PasswordResetToken>();
+
+    public virtual ICollection<SystemErrorLog> SystemErrorLogs { get; set; } = new List<SystemErrorLog>();
 
     public virtual ICollection<NguoiDung> InverseNguoiTao { get; set; } = new List<NguoiDung>();
 

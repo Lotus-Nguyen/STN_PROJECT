@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using QLCT.DTO;
+using QLCT.Web.Filters;
 using QLCT.Web.Models;
 using QLCT.Web.Services;
 
 namespace QLCT.Web.Controllers
 {
+    [BlockSystemAdmin]
+    [RequireRoleKeys("GIAM_DOC", "TP_THICONG")]
     public class PhanCongController : Controller
     {
         private readonly ApiService _api;
@@ -43,8 +46,8 @@ namespace QLCT.Web.Controllers
 
             var dsCt = ctTask.Result.DuLieu ?? new List<CongTrinhDTO>();
 
-            // FR-05 / AC-05: Manager chỉ thấy và thao tác phân công trên các dự án thuộc phạm vi được Admin giao phụ trách
-            if (!SessionHelper.IsAdmin(user))
+            // Giám đốc toàn quyền mọi dự án; Manager chỉ thấy và thao tác phân công trên các dự án được giao phụ trách (AC-05)
+            if (!SessionHelper.IsGiamDoc(user))
             {
                 bool yeuCauNgoaiPhamVi = !string.IsNullOrWhiteSpace(maCt)
                     && !dsCt.Any(x => string.Equals(x.MaCt, maCt.Trim(), StringComparison.OrdinalIgnoreCase) && x.NguoiQuanLyId == user.MaNd);
@@ -90,7 +93,10 @@ namespace QLCT.Web.Controllers
                         && ns.TrangThaiTaiKhoan == "Hoạt động"
                         && ns.MaVaiTro != 1
                         && ns.MaVaiTro != 4
+                        && ns.MaVaiTro != 6
+                        && !string.Equals(ns.TenVaiTro, "SystemAdmin", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(ns.TenVaiTro, "Admin", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(ns.TenVaiTro, "GiamDoc", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(ns.TenVaiTro, "Manager", StringComparison.OrdinalIgnoreCase))
                     .ToList(),
                 DangThamGia = dsPhanCong.Where(x => x.TrangThai == "Đang tham gia").ToList(),

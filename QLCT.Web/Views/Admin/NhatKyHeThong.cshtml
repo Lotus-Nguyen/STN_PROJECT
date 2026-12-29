@@ -1,38 +1,66 @@
 @model List<QLCT.DTO.NhatKyHeThongDTO>
 @{
-    ViewData["Title"] = "Nhật ký Hệ thống";
+    ViewData["Title"] = "Nhật ký Hoạt động Người dùng (User Activity Log)";
     string? hanhDong = ViewBag.HanhDong as string;
-    int soLuong = ViewBag.SoLuong != null ? (int)ViewBag.SoLuong : 100;
+    string? tuKhoa = ViewBag.TuKhoa as string;
+    string? tuNgay = ViewBag.TuNgay as string;
+    string? denNgay = ViewBag.DenNgay as string;
+    int soLuong = ViewBag.SoLuong != null ? (int)ViewBag.SoLuong : 200;
 }
 
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
-        <span class="qlct-header-tag"><i class="bi bi-activity"></i> Truy vết bảo mật</span>
-        <h3 class="fw-bold mb-1">Nhật ký Thao tác Hệ thống</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">Chỉ ghi nhận (append-only): theo dõi mọi hành động đăng nhập, phân quyền Manager, nhân sự và dự án.</p>
+        <span class="qlct-header-tag"><i class="bi bi-activity"></i> Phần 4 — User Activity Log (DB + Rolling .log)</span>
+        <h3 class="fw-bold mb-1">Nhật ký Hoạt động Người dùng</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">Ghi nhận đầy đủ thời điểm đăng nhập, đăng xuất và mọi thao tác quan trọng vào DB kết hợp tệp <code>Logs/activity-yyyy-MM-dd.log</code>.</p>
     </div>
-    <a asp-action="Index" class="btn btn-outline-light px-3"><i class="bi bi-arrow-left me-1"></i>Về Dashboard</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="LogFiles" asp-route-loaiLog="Activity" class="btn btn-amber btn-sm fw-semibold">
+            <i class="bi bi-file-earmark-arrow-down me-1"></i>Tải file .log
+        </a>
+        <a asp-action="ErrorLogs" class="btn btn-outline-light btn-sm">Nhật ký Lỗi</a>
+        <a asp-action="Index" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+    </div>
 </div>
 
 <div class="qlct-card p-3 mb-3">
     <form asp-action="NhatKyHeThong" method="get" class="row g-2 align-items-end">
-        <div class="col-md-5">
-            <label class="form-label small fw-semibold text-muted mb-1">Lọc theo hành động</label>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Hành động</label>
             <select name="hanhDong" class="form-select form-select-sm">
                 <option value="">-- Tất cả hành động --</option>
-                @foreach (var actionCode in new[] { "DANG_NHAP", "CAP_TAI_KHOAN_USER", "DOI_CHIEU_EMAIL_CAP_QUYEN", "TAO_TAI_KHOAN_MANAGER", "CAP_QUYEN_MANAGER", "THU_HOI_QUYEN_MANAGER", "KHOA_TAI_KHOAN", "MO_KHOA_TAI_KHOAN", "THU_HOI_TAI_KHOAN", "KICH_HOAT_TAI_KHOAN", "TAO_PHONG_BAN", "CAP_NHAT_PHONG_BAN", "XOA_PHONG_BAN", "LAP_HO_SO_NHAN_SU", "TAO_NHAN_SU", "CAP_NHAT_NHAN_SU", "KHOI_TAO_DU_AN", "PHAN_CONG_DU_AN", "CAP_NHAT_PHAN_CONG", "CAP_LAI_PHAN_CONG", "THU_HOI_PHAN_CONG", "GUI_LAI_EMAIL" })
+                @foreach (var actionCode in new[]
+                {
+                    "DANG_NHAP", "DANG_XUAT", "DANG_NHAP_THAT_BAI",
+                    "YEU_CAU_QUEN_MAT_KHAU", "DAT_LAI_MAT_KHAU_EMAIL",
+                    "KHOI_TAO_GIAM_DOC", "TAO_TAI_KHOAN_TINH_GON",
+                    "TU_KHAI_HO_SO", "UPLOAD_CV_HO_SO", "GUI_DUYET_HO_SO", "PHE_DUYET_HO_SO", "TU_CHOI_HO_SO",
+                    "TAI_FILE_LOG",
+                    "CAP_TAI_KHOAN_USER", "TAO_TAI_KHOAN_MANAGER", "KHOA_TAI_KHOAN", "MO_KHOA_TAI_KHOAN", "THU_HOI_TAI_KHOAN", "KICH_HOAT_TAI_KHOAN",
+                    "TAO_PHONG_BAN", "CAP_NHAT_PHONG_BAN", "XOA_PHONG_BAN",
+                    "KHOI_TAO_DU_AN", "PHAN_CONG_DU_AN", "THU_HOI_PHAN_CONG", "GUI_LAI_EMAIL"
+                })
                 {
                     <option value="@actionCode" selected="@(hanhDong == actionCode)">@actionCode</option>
                 }
             </select>
         </div>
-        <div class="col-md-2">
-            <label class="form-label small fw-semibold text-muted mb-1">Số dòng tối đa</label>
-            <input type="number" name="soLuong" value="@soLuong" min="10" max="500" class="form-control form-control-sm" />
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Từ khóa (User / Mô tả / Đối tượng)</label>
+            <input type="text" name="tuKhoa" value="@tuKhoa" class="form-control form-control-sm" placeholder="VD: giamdoc, đăng xuất, CV..." />
         </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-navy btn-sm px-3"><i class="bi bi-funnel me-1"></i>Lọc</button>
-            <a asp-action="NhatKyHeThong" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Từ ngày</label>
+            <input type="date" name="tuNgay" value="@tuNgay" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Đến ngày</label>
+            <input type="date" name="denNgay" value="@denNgay" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+            <input type="hidden" name="soLuong" value="@soLuong" />
+            <button type="submit" class="btn btn-navy btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Lọc</button>
+            <a asp-action="NhatKyHeThong" class="btn btn-outline-secondary btn-sm">Xóa</a>
         </div>
     </form>
 </div>
@@ -57,10 +85,18 @@
                 }
                 @foreach (var item in Model)
                 {
+                    string actionPill = item.HanhDong switch
+                    {
+                        "DANG_NHAP_THAT_BAI" => "status-pill-danger",
+                        "DANG_NHAP" => "status-pill-success",
+                        "DANG_XUAT" => "status-pill-info",
+                        "TAI_FILE_LOG" => "status-pill-warning",
+                        _ => "status-pill-dark"
+                    };
                     <tr>
                         <td class="small text-nowrap text-muted">@item.ThoiGian.ToString("dd/MM/yyyy HH:mm:ss")</td>
                         <td class="fw-semibold small">@(item.TenNguoiThucHien ?? "Hệ thống")</td>
-                        <td><span class="status-pill status-pill-dark">@item.HanhDong</span></td>
+                        <td><span class="status-pill @actionPill">@item.HanhDong</span></td>
                         <td class="small"><code>@item.DoiTuong</code> @(string.IsNullOrEmpty(item.DoiTuongId) ? "" : $"#{item.DoiTuongId}")</td>
                         <td class="small">@item.MoTa</td>
                         <td class="small text-muted">

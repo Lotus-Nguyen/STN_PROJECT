@@ -1,9 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using QLCT.DTO;
+using QLCT.Web.Filters;
 using QLCT.Web.Services;
 
 namespace QLCT.Web.Controllers
 {
+    [BlockSystemAdmin]
+    [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG", "TP_VATTU", "NV_VATTU", "TP_KETOAN", "NV_KETOAN")]
     public class VatTuController : Controller
     {
         private readonly ApiService _api;
@@ -18,9 +21,14 @@ namespace QLCT.Web.Controllers
             return SessionHelper.GetUser(HttpContext.Session);
         }
 
+        private static bool LaPhongDoiSoatHoacDuyetVatTu(NguoiDungResponseDTO user)
+        {
+            return SessionHelper.IsPhongVatTu(user) || SessionHelper.IsDepartment(user, "PKT");
+        }
+
         private async Task<List<CongTrinhDTO>> LayDanhSachCongTrinhTheoQuyenAsync(NguoiDungResponseDTO user)
         {
-            if (SessionHelper.IsUser(user))
+            if (SessionHelper.IsUser(user) && !LaPhongDoiSoatHoacDuyetVatTu(user))
             {
                 var cuaToi = await _api.GetAsync<List<DuAnCuaToiDTO>>($"api/CongTrinh/cua-toi/{user.MaNd}");
                 return (cuaToi.DuLieu ?? new List<DuAnCuaToiDTO>())
@@ -44,13 +52,21 @@ namespace QLCT.Web.Controllers
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
 
+            if (SessionHelper.IsUser(user))
+            {
+                // Phần 3: Chặn rò dữ liệu công ty khi hồ sơ nhân viên chưa đạt 'Chính thức'
+                var meRes = await _api.GetAsync<AuthMeResponseDTO>("api/auth/me");
+                if (meRes.DuLieu?.EmptyState?.CanChanDuLieuCongTy == true)
+                    return RedirectToAction("Index", "DuAnCuaToi");
+            }
+
             var dsCongTrinh = await LayDanhSachCongTrinhTheoQuyenAsync(user);
             var allowedCodes = dsCongTrinh
                 .Select(c => c.MaCt)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            // Chặn User xem phiếu vật tư của dự án không được phân công
-            if (SessionHelper.IsUser(user) && !string.IsNullOrWhiteSpace(maCt) && !allowedCodes.Contains(maCt.Trim()))
+            // Chặn User (không thuộc PVT/PKT) xem phiếu vật tư của dự án không được phân công
+            if (SessionHelper.IsUser(user) && !LaPhongDoiSoatHoacDuyetVatTu(user) && !string.IsNullOrWhiteSpace(maCt) && !allowedCodes.Contains(maCt.Trim()))
             {
                 TempData["Error"] = $"Bạn không có quyền xem phiếu vật tư của công trình '{maCt}'.";
                 return RedirectToAction("Index", "DuAnCuaToi");
@@ -71,7 +87,7 @@ namespace QLCT.Web.Controllers
                 TempData["Error"] = phieuRes.ThongBao;
 
             var dsPhieu = phieuRes.DuLieu ?? new List<PhieuVatTuDTO>();
-            if (SessionHelper.IsUser(user))
+            if (SessionHelper.IsUser(user) && !LaPhongDoiSoatHoacDuyetVatTu(user))
                 dsPhieu = dsPhieu.Where(p => allowedCodes.Contains(p.MaCt)).ToList();
 
             ViewBag.DanhSachCongTrinh = dsCongTrinh;
@@ -95,7 +111,7 @@ namespace QLCT.Web.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (SessionHelper.IsUser(user))
+            if (SessionHelper.IsUser(user) && !LaPhongDoiSoatHoacDuyetVatTu(user))
             {
                 var dsCt = await LayDanhSachCongTrinhTheoQuyenAsync(user);
                 if (!dsCt.Any(c => string.Equals(c.MaCt, result.DuLieu.MaCt, StringComparison.OrdinalIgnoreCase)))
@@ -110,6 +126,7 @@ namespace QLCT.Web.Controllers
 
         // 3. Tạo phiếu yêu cầu vật tư mới (Admin, Manager, Phòng Thi công & User đang tham gia dự án)
         [HttpGet]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG")]
         public async Task<IActionResult> Create(string? maCt = null)
         {
             var user = LayUserHienTai();
@@ -140,6 +157,7 @@ namespace QLCT.Web.Controllers
         }
 
         [HttpPost]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG")]
         public async Task<IActionResult> Create(TaoPhieuVatTuDTO dto)
         {
             var user = LayUserHienTai();
@@ -169,13 +187,14 @@ namespace QLCT.Web.Controllers
 
         // 4. Duyệt hoặc Từ chối phiếu (Admin & Phòng Vật tư)
         [HttpPost]
+        [RequireRoleKeys("GIAM_DOC", "TP_VATTU", "TP_KETOAN")]
         public async Task<IActionResult> Duyet(int id, string trangThaiDuyet, string? ghiChu)
         {
             var user = LayUserHienTai();
             if (user == null) return RedirectToAction("Login", "Account");
-            if (user.MaVaiTro != 1 && user.MaVaiTro != 3)
+            if (!SessionHelper.IsGiamDoc(user) && !SessionHelper.IsPhongVatTu(user) && !SessionHelper.IsDepartment(user, "PKT"))
             {
-                TempData["Error"] = "Chỉ Admin và Phòng Vật tư mới có quyền duyệt phiếu.";
+                TempData["Error"] = "Chỉ Giám đốc, Phòng Vật tư (PVT) hoặc Phòng Kế toán (PKT) mới có quyền duyệt phiếu.";
                 return RedirectToAction(nameof(Details), new { id });
             }
 
@@ -192,6 +211,7 @@ namespace QLCT.Web.Controllers
 
         // 5. Xóa phiếu đang Chờ duyệt (Admin, Manager, Phòng Thi công & User - đồng nhất với quyền lập phiếu)
         [HttpPost]
+        [RequireRoleKeys("GIAM_DOC", "TP_THICONG", "NV_THICONG")]
         public async Task<IActionResult> Delete(int id)
         {
             var user = LayUserHienTai();

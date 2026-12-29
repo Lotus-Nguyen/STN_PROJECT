@@ -41,7 +41,29 @@ public partial class HoSoNhanSu
 
     public DateTime NgayCapNhat { get; set; }
 
+    public string TrangThaiDuyet { get; set; } = "Nháp";
+
+    public string? LyDoTuChoi { get; set; }
+
+    public string? DuongDanCv { get; set; }
+
+    public int? NguoiDuyetId { get; set; }
+
+    public DateTime? NgayDuyet { get; set; }
+
+    public int? NguoiLapId { get; set; }
+
+    public string? ViTriViecLam { get; set; }
+
+    public int? VaiTroDeXuat { get; set; }
+
     public virtual NguoiDung? MaNdNavigation { get; set; }
+
+    public virtual NguoiDung? NguoiDuyet { get; set; }
+
+    public virtual NguoiDung? NguoiLap { get; set; }
+
+    public virtual VaiTro? VaiTroDeXuatNavigation { get; set; }
 
     public virtual PhongBan? MaPhongBanNavigation { get; set; }
 }

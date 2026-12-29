@@ -4,7 +4,7 @@
 @{
     ViewData["Title"] = "Cập nhật Công trình";
     var currentUser = SessionHelper.GetUser(Context.Session);
-    bool laAdmin = SessionHelper.IsAdmin(currentUser);
+    bool laAdmin = SessionHelper.IsGiamDoc(currentUser);
     var dsManager = ViewBag.DanhSachManager as List<NguoiDungResponseDTO> ?? new List<NguoiDungResponseDTO>();
 }
 

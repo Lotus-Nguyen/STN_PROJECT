@@ -110,11 +110,14 @@ Insert Into phong_ban (ma_code, ten_phong_ban, mo_ta) Values
     ('PKT', 'Phòng Kế toán', 'Quản lý tài chính, công nợ, thanh quyết toán')
 On Conflict (ma_code) Do Nothing;
 
--- 9. Seed thêm vai trò Manager (và User) đồng thời cập nhật mô tả cho các vai trò cũ
+-- 9. Seed thêm vai trò Manager (và User nếu chưa lên V005 NhanVien) đồng thời cập nhật mô tả cho các vai trò cũ
 Insert Into vai_tro (ten_vai_tro, mo_ta) Values
-    ('Manager', 'Quản lý nhân sự, khởi tạo dự án và phân công thành viên vào dự án'),
-    ('User', 'Nhân viên / thành viên tham gia dự án theo phân công')
+    ('Manager', 'Quản lý nhân sự, khởi tạo dự án và phân công thành viên vào dự án')
 On Conflict (ten_vai_tro) Do Nothing;
+
+Insert Into vai_tro (ten_vai_tro, mo_ta)
+Select 'User', 'Nhân viên / thành viên tham gia dự án theo phân công'
+Where Not Exists (Select 1 From vai_tro Where ten_vai_tro In ('User', 'NhanVien'));
 
 Update vai_tro Set mo_ta = 'Quản trị hệ thống, quản lý tài khoản và phân quyền Manager'
 Where ten_vai_tro = 'Admin' And mo_ta Is Null;

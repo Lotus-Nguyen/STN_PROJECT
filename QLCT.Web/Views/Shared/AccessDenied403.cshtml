@@ -1,0 +1,30 @@
+@{
+    ViewData["Title"] = "403 — Không có quyền truy cập";
+    string roleLabel = ViewData["CurrentRoleLabel"] as string ?? "Người dùng";
+    string deptLabel = ViewData["CurrentDepartment"] as string ?? "";
+    string roleKey = ViewData["CurrentRoleKey"] as string ?? "";
+    string requestedPath = ViewData["RequestedPath"] as string ?? "";
+}
+
+<div class="qlct-card p-4 p-md-5 text-center mx-auto my-4" style="max-width: 640px;">
+    <div class="mb-3">
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger-subtle text-danger"
+              style="width: 72px; height: 72px; font-size: 2rem;">
+            <i class="bi bi-shield-lock-fill"></i>
+        </span>
+    </div>
+    <span class="badge bg-danger mb-2 px-3 py-2 font-mono-tech">HTTP 403 FORBIDDEN</span>
+    <h3 class="fw-bold mb-2">Bạn không có quyền truy cập chức năng này</h3>
+    <p class="text-muted mb-3">
+        Đường dẫn <code>@requestedPath</code> không nằm trong phạm vi phân quyền của vai trò hiện tại
+        (<strong>@roleLabel</strong> — <strong>@deptLabel</strong>, mã vai trò <code>@roleKey</code>).
+    </p>
+    <div class="alert alert-warning text-start small mb-4">
+        <i class="bi bi-info-circle-fill me-1"></i>
+        Hệ thống áp dụng kiểm tra phân quyền độc lập theo từng <strong>Vai trò + Phòng ban</strong> ở cả tầng giao diện lẫn máy chủ.
+        Trưởng phòng và Nhân viên trong cùng phòng ban có màn hình và thẩm quyền khác nhau.
+    </div>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-navy px-4">
+        <i class="bi bi-house-door-fill me-1"></i>Quay về Trang chủ của bạn
+    </a>
+</div>

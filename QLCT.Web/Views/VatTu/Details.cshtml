@@ -3,15 +3,27 @@
 @{
     ViewData["Title"] = $"Chi tiết Phiếu #{Model.MaPhieu}";
     var currentUser = SessionHelper.GetUser(Context.Session);
-    bool coQuyenDuyet = currentUser != null && (currentUser.MaVaiTro == 1 || currentUser.MaVaiTro == 3);
-    string badgeClass = Model.TrangThaiDuyet == "Đã duyệt"
-        ? "bg-success"
-        : (Model.TrangThaiDuyet == "Từ chối" ? "bg-danger" : "bg-warning text-dark");
+    bool laGiamDoc = SessionHelper.IsGiamDoc(currentUser);
+    bool laTruongPhongPvt = SessionHelper.IsManager(currentUser) && SessionHelper.IsPhongVatTu(currentUser);
+    bool laTruongPhongPkt = SessionHelper.IsManager(currentUser) && SessionHelper.IsDepartment(currentUser, "PKT");
+
+    // Phần 4 (V3): Chỉ Trưởng phòng Vật tư duyệt Bước 1 & Chỉ Trưởng phòng Kế toán duyệt tài chính Bước 2
+    // Nhân viên Vật tư / Nhân viên Kế toán chỉ tiếp nhận, kiểm tra / đối soát (KHÔNG thấy nút phê duyệt)
+    bool duyetBuoc1 = Model.TrangThaiDuyet == "Chờ duyệt" && (laGiamDoc || laTruongPhongPvt);
+    bool duyetBuoc2 = Model.TrangThaiDuyet == "Chờ Kế toán duyệt" && (laGiamDoc || laTruongPhongPkt);
+
+    string badgeClass = Model.TrangThaiDuyet switch
+    {
+        "Đã duyệt" => "bg-success",
+        "Chờ Kế toán duyệt" => "bg-info text-dark",
+        "Từ chối" => "bg-danger",
+        _ => "bg-warning text-dark"
+    };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <h4 class="fw-bold mb-0">
-        Phiếu Yêu cầu Vật tư #@Model.MaPhieu
+        Phiếu Đề xuất Vật tư #@Model.MaPhieu
         <span class="badge @badgeClass fs-6 ms-2">@Model.TrangThaiDuyet</span>
     </h4>
     <div class="d-flex gap-2">
@@ -20,14 +32,48 @@
     </div>
 </div>
 
+<!-- Thanh tiến trình luồng duyệt 2 cấp: PTC -> PVT -> PKT -->
+<div class="card shadow-sm border-0 mb-3">
+    <div class="card-body py-3">
+        <div class="row text-center g-2 small">
+            <div class="col-md-4">
+                <div class="p-2 rounded-3 @(Model.TrangThaiDuyet == "Chờ duyệt" ? "bg-warning-subtle border border-warning" : "bg-light")">
+                    <div class="fw-bold">Bước 1: Thi công (PTC) lập phiếu</div>
+                    <div class="text-muted">@Model.TenNguoiYeuCau · @Model.NgayLap.ToString("dd/MM/yyyy HH:mm")</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-2 rounded-3 @(Model.TrangThaiDuyet == "Chờ Kế toán duyệt" ? "bg-info-subtle border border-info" : (Model.NgayDuyetVt.HasValue ? "bg-success-subtle border border-success" : "bg-light text-muted"))">
+                    <div class="fw-bold">Bước 2: Phòng Vật tư (PVT) duyệt chuyên môn</div>
+                    <div class="text-muted">
+                        @(Model.NgayDuyetVt.HasValue
+                            ? $"{Model.TenNguoiDuyetVt ?? "PVT"} · {Model.NgayDuyetVt.Value:dd/MM/yyyy HH:mm}"
+                            : "Đang chờ Phòng Vật tư kiểm tra")
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-2 rounded-3 @(Model.TrangThaiDuyet == "Đã duyệt" ? "bg-success-subtle border border-success" : (Model.TrangThaiDuyet == "Từ chối" ? "bg-danger-subtle border border-danger" : "bg-light text-muted"))">
+                    <div class="fw-bold">Bước 3: Phòng Kế toán (PKT) duyệt tài chính</div>
+                    <div class="text-muted">
+                        @(Model.NgayDuyetKt.HasValue
+                            ? $"{Model.TenNguoiDuyetKt ?? "PKT"} · {Model.NgayDuyetKt.Value:dd/MM/yyyy HH:mm}"
+                            : (Model.TrangThaiDuyet == "Chờ Kế toán duyệt" ? "Đang chờ Kế toán duyệt để Thi công mua hàng" : "Chưa tới bước tài chính"))
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-header bg-white fw-bold">Thông tin chung</div>
     <div class="card-body">
         <div class="row g-2">
-            <div class="col-md-4"><strong>Công trình:</strong> @Model.MaCt</div>
+            <div class="col-md-4"><strong>Công trình:</strong> @Model.MaCt @(string.IsNullOrWhiteSpace(Model.TenCongTrinh) ? "" : $"— {Model.TenCongTrinh}")</div>
             <div class="col-md-4"><strong>Người yêu cầu:</strong> @Model.TenNguoiYeuCau</div>
             <div class="col-md-4"><strong>Ngày lập:</strong> @string.Format("{0:dd/MM/yyyy HH:mm}", Model.NgayLap)</div>
-            <div class="col-12"><strong>Ghi chú:</strong> @(string.IsNullOrEmpty(Model.GhiChu) ? "Không có" : Model.GhiChu)</div>
+            <div class="col-12"><strong>Ghi chú / Lịch sử trao đổi:</strong> @(string.IsNullOrEmpty(Model.GhiChu) ? "Không có" : Model.GhiChu)</div>
         </div>
     </div>
 </div>
@@ -69,25 +115,54 @@
     </div>
 </div>
 
-@if (coQuyenDuyet && Model.TrangThaiDuyet == "Chờ duyệt")
+@if (duyetBuoc1)
 {
     <div class="card shadow-sm border-0 border-start border-warning border-4">
-        <div class="card-header bg-white fw-bold">Xử lý Phê duyệt Phiếu (Phòng Vật tư / Admin)</div>
+        <div class="card-header bg-white fw-bold">
+            <i class="bi bi-box-seam me-1 text-warning"></i>Bước 1 — Phòng Vật tư (PVT) kiểm tra &amp; chuyển tiếp Phòng Kế toán
+        </div>
         <div class="card-body">
             <form asp-action="Duyet" asp-route-id="@Model.MaPhieu" method="post">
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Ghi chú phê duyệt (không bắt buộc)</label>
+                    <label class="form-label fw-semibold">Ghi chú kiểm tra vật tư / tồn kho</label>
                     <input type="text" name="ghiChu" class="form-control"
-                           placeholder="VD: Đã xác nhận tồn kho, cho xuất vật tư ngày mai" />
+                           placeholder="VD: Đã kiểm tra định mức và tồn kho, đề nghị Kế toán duyệt chi mua bổ sung" />
                 </div>
                 <div class="d-flex gap-2">
-                    <button type="submit" name="trangThaiDuyet" value="Đã duyệt" class="btn btn-success"
-                            onclick="return confirm('Xác nhận DUYỆT phiếu vật tư #@Model.MaPhieu?');">
-                        Duyệt phiếu
+                    <button type="submit" name="trangThaiDuyet" value="Đã duyệt" class="btn btn-primary"
+                            onclick="return confirm('Xác nhận DUYỆT CHUYÊN MÔN phiếu #@Model.MaPhieu và chuyển sang Phòng Kế toán phê duyệt tài chính?');">
+                        <i class="bi bi-arrow-right-circle me-1"></i>Duyệt &amp; Chuyển sang Phòng Kế toán
                     </button>
                     <button type="submit" name="trangThaiDuyet" value="Từ chối" class="btn btn-danger"
                             onclick="return confirm('Xác nhận TỪ CHỐI phiếu vật tư #@Model.MaPhieu?');">
                         Từ chối phiếu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+else if (duyetBuoc2)
+{
+    <div class="card shadow-sm border-0 border-start border-info border-4">
+        <div class="card-header bg-white fw-bold">
+            <i class="bi bi-cash-coin me-1 text-info"></i>Bước 2 — Phòng Kế toán (PKT) phê duyệt tài chính trước khi Thi công mua hàng
+        </div>
+        <div class="card-body">
+            <form asp-action="Duyet" asp-route-id="@Model.MaPhieu" method="post">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Ghi chú phê duyệt tài chính</label>
+                    <input type="text" name="ghiChu" class="form-control"
+                           placeholder="VD: Đã đối soát dự toán công trình, duyệt giải ngân mua vật tư" />
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="trangThaiDuyet" value="Đã duyệt" class="btn btn-success"
+                            onclick="return confirm('Xác nhận PHÊ DUYỆT TÀI CHÍNH phiếu #@Model.MaPhieu (Thi công được phép mua hàng)?');">
+                        <i class="bi bi-check-circle-fill me-1"></i>Phê duyệt tài chính (Cho phép mua hàng)
+                    </button>
+                    <button type="submit" name="trangThaiDuyet" value="Từ chối" class="btn btn-danger"
+                            onclick="return confirm('Xác nhận TỪ CHỐI TÀI CHÍNH phiếu #@Model.MaPhieu?');">
+                        Từ chối tài chính
                     </button>
                 </div>
             </form>

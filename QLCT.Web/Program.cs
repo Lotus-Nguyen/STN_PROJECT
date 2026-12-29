@@ -66,6 +66,8 @@ app.Use(async (context, next) =>
     var path = context.Request.Path.Value ?? string.Empty;
     bool boQua = path.StartsWith("/Account/Login", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/Account/Logout", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/Account/ResetPassword", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/css", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/js", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/lib", StringComparison.OrdinalIgnoreCase)
@@ -88,6 +90,24 @@ app.Use(async (context, next) =>
                     : lyDo;
                 context.Response.Redirect($"/Account/Login?reason={Uri.EscapeDataString(msg)}");
                 return;
+            }
+
+            // Mục 2.1: Chặn tuyệt đối SystemAdmin mở trực tiếp URL nghiệp vụ công ty trên giao diện Web
+            if (SessionHelper.IsAdmin(currentUser))
+            {
+                bool laDuongDanNghiepVu = path.StartsWith("/NhanSu", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/PhongBan", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/CongTrinh", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/PhanCong", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/NhatKy", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/VatTu", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/DuAnCuaToi", StringComparison.OrdinalIgnoreCase);
+
+                if (laDuongDanNghiepVu)
+                {
+                    context.Response.Redirect("/Admin?blocked=business");
+                    return;
+                }
             }
         }
     }

@@ -1,0 +1,129 @@
+@model List<QLCT.DTO.LogFileInfoDTO>
+@using QLCT.DTO
+@{
+    ViewData["Title"] = "Tệp Log Máy chủ (.log)";
+    string? loaiLog = ViewBag.LoaiLog as string;
+    var preview = ViewBag.Preview as LogFilePreviewDTO;
+}
+
+<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+        <span class="qlct-header-tag"><i class="bi bi-file-earmark-text-fill"></i> Phần 4 — Rolling File Logger theo ngày</span>
+        <h3 class="fw-bold mb-1">Quản lý &amp; Tải tệp Log Máy chủ (<code>Logs/*.log</code>)</h3>
+        <p class="mb-0 small" style="color: #CBD5E1;">
+            Tự động xoay tệp theo ngày (<code>activity-yyyy-MM-dd.log</code> &amp; <code>error-yyyy-MM-dd.log</code>). Chỉ <strong>System Admin</strong> được xem trước và tải về.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="ErrorLogs" class="btn btn-outline-light btn-sm">Nhật ký Lỗi (DB)</a>
+        <a asp-action="NhatKyHeThong" class="btn btn-outline-light btn-sm">Nhật ký Hoạt động (DB)</a>
+        <a asp-action="Index" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+    </div>
+</div>
+
+<!-- Bộ lọc loại file .log -->
+<div class="qlct-card p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="LogFiles" class="btn btn-sm @(string.IsNullOrWhiteSpace(loaiLog) ? "btn-navy" : "btn-outline-secondary") px-3">
+                <i class="bi bi-files me-1"></i>Tất cả
+            </a>
+            <a asp-action="LogFiles" asp-route-loaiLog="Activity" class="btn btn-sm @(string.Equals(loaiLog, "Activity", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary") px-3">
+                <i class="bi bi-activity me-1"></i>Activity Log (activity-*.log)
+            </a>
+            <a asp-action="LogFiles" asp-route-loaiLog="Error" class="btn btn-sm @(string.Equals(loaiLog, "Error", StringComparison.OrdinalIgnoreCase) ? "btn-danger" : "btn-outline-danger") px-3">
+                <i class="bi bi-bug-fill me-1"></i>Error Log (error-*.log)
+            </a>
+        </div>
+        <div class="small text-muted">
+            <i class="bi bi-shield-lock-fill text-primary me-1"></i>Chống Path Traversal &amp; ghi nhật ký mỗi lần tải file
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Danh sách file .log -->
+    <div class="col-lg-5">
+        <div class="qlct-card overflow-hidden">
+            <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                <span class="fw-bold small"><i class="bi bi-folder2-open me-1"></i>Danh sách tệp .log trên Server</span>
+                <span class="badge bg-secondary">@Model.Count tệp</span>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (Model.Count == 0)
+                {
+                    <div class="p-4 text-center text-muted small">
+                        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                        Chưa có tệp <code>.log</code> nào trên máy chủ. Hãy thực hiện thao tác đăng nhập/đăng xuất hoặc mô phỏng lỗi để hệ thống tự sinh tệp theo ngày.
+                    </div>
+                }
+                else
+                {
+                    @foreach (var f in Model)
+                    {
+                        bool isSelected = preview != null && string.Equals(preview.TenFile, f.TenFile, StringComparison.OrdinalIgnoreCase);
+                        string badge = f.LoaiLog == "Error" ? "bg-danger" : "bg-primary";
+                        <div class="list-group-item p-3 @(isSelected ? "bg-primary-subtle" : "")">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div class="text-truncate">
+                                    <span class="badge @badge me-1">@f.LoaiLog</span>
+                                    <code class="fw-bold text-dark">@f.TenFile</code>
+                                    <div class="small text-muted mt-1">
+                                        Ngày: <strong>@f.NgayLog</strong> · @f.SoDong dòng · @f.KichThuocHienThi
+                                    </div>
+                                    <div class="small text-muted">
+                                        Cập nhật: @f.LanCapNhatCuoi.ToString("dd/MM/yyyy HH:mm:ss")
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-column gap-1 flex-shrink-0">
+                                    <a asp-action="LogFiles" asp-route-loaiLog="@loaiLog" asp-route-previewFile="@f.TenFile"
+                                       class="btn btn-outline-dark btn-sm text-nowrap">
+                                        <i class="bi bi-eye me-1"></i>Xem
+                                    </a>
+                                    <a asp-action="TaiLogFile" asp-route-fileName="@f.TenFile"
+                                       class="btn btn-navy btn-sm text-nowrap">
+                                        <i class="bi bi-download me-1"></i>Tải .log
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Khung xem trước nội dung .log -->
+    <div class="col-lg-7">
+        <div class="qlct-card overflow-hidden h-100 d-flex flex-column">
+            <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <span class="fw-bold small"><i class="bi bi-terminal-fill me-1"></i>Xem nhanh nội dung (tối đa 200 dòng cuối)</span>
+                    @if (preview != null)
+                    {
+                        <span class="ms-2 badge bg-dark font-mono-tech">@preview.TenFile</span>
+                        <span class="small text-muted ms-1">(@preview.SoDongHienThi / @preview.TongSoDong dòng)</span>
+                    }
+                </div>
+                @if (preview != null)
+                {
+                    <a asp-action="TaiLogFile" asp-route-fileName="@preview.TenFile" class="btn btn-success btn-sm">
+                        <i class="bi bi-download me-1"></i>Tải xuống @preview.TenFile
+                    </a>
+                }
+            </div>
+            <div class="p-3 flex-grow-1" style="background: #0F172A; color: #E2E8F0; min-height: 420px; max-height: 600px; overflow: auto;">
+                @if (preview == null)
+                {
+                    <div class="text-secondary small text-center py-5">
+                        Chọn một tệp <code>.log</code> bên trái để xem nội dung.
+                    </div>
+                }
+                else
+                {
+                    <pre class="mb-0 small font-mono-tech" style="white-space: pre-wrap; word-break: break-word; color: #E2E8F0;">@preview.NoiDung</pre>
+                }
+            </div>
+        </div>
+    </div>
+</div>
