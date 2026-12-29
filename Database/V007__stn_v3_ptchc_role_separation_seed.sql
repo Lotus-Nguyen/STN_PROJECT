@@ -24,12 +24,12 @@ BEGIN;
 -- 1. BỔ SUNG PHÒNG TỔ CHỨC – HÀNH CHÍNH (PTCHC) & CHUẨN HÓA DANH SÁCH PHÒNG BAN
 -- ============================================================================
 
--- 1a. Thêm mới hoặc cập nhật Phòng Tổ chức – Hành chính (PTCHC)
+-- 1a. Thêm mới hoặc cập nhật Phòng Tổ chức – Hành chính (PTCHC — phòng riêng do Giám đốc bổ sung)
 INSERT INTO phong_ban (ma_code, ten_phong_ban, mo_ta, trang_thai)
 VALUES (
     'PTCHC',
     'Phòng Tổ chức – Hành chính',
-    'Phụ trách hành chính, lập hồ sơ nhân sự (lý lịch) trình Giám đốc duyệt, cấp tài khoản, gán vai trò/chức năng và gửi email thông tin đăng nhập cho nhân sự',
+    'Phòng Tổ chức – Hành chính (riêng biệt với Phòng Nhân sự): Trưởng phòng phụ trách hành chính, lập hồ sơ nhân sự (lý lịch) trình Giám đốc duyệt; bộ phận hành chính quản lý cấp email công ty cho các tài khoản',
     'Hoạt động'
 )
 ON CONFLICT (ma_code) DO UPDATE
@@ -37,19 +37,19 @@ SET ten_phong_ban = EXCLUDED.ten_phong_ban,
     mo_ta         = EXCLUDED.mo_ta,
     trang_thai    = 'Hoạt động';
 
--- 1b. Đảm bảo 5 đơn vị lõi còn lại ở trạng thái 'Hoạt động' với mô tả chuẩn
+-- 1b. Đảm bảo 6 đơn vị lõi còn lại (bao gồm Phòng Nhân sự PNS có sẵn) đều ở trạng thái 'Hoạt động'
 UPDATE phong_ban SET trang_thai = 'Hoạt động'
-WHERE ma_code IN ('BGD', 'PDT', 'PTC', 'PVT', 'PKT');
+WHERE ma_code IN ('BGD', 'PNS', 'PDT', 'PTC', 'PVT', 'PKT');
 
--- 1c. Ngừng sử dụng mã PNS cũ (đã hợp nhất sang PTCHC), giữ lại bản ghi để không đứt FK lịch sử
 UPDATE phong_ban
-SET trang_thai = 'Ngưng hoạt động',
-    mo_ta      = 'Đã hợp nhất vào Phòng Tổ chức – Hành chính (PTCHC) từ phiên bản V007'
+SET ten_phong_ban = 'Phòng Nhân sự',
+    mo_ta         = 'Phòng Nhân sự (có sẵn): xem trạng thái Giám đốc phê duyệt hồ sơ, tạo tài khoản người dùng, gán vai trò/chức năng theo vị trí việc làm, gửi thông tin cho nhân sự và quản lý danh sách nhân sự công ty',
+    trang_thai    = 'Hoạt động'
 WHERE ma_code = 'PNS';
 
--- 1d. Xóa các phòng ban test thừa (PKTH, PQA, PTEST...) nếu không còn hồ sơ nào tham chiếu
+-- 1c. Xóa các phòng ban test thừa (PKTH, PQA, PTEST...) nếu không còn hồ sơ nào tham chiếu
 DELETE FROM phong_ban
-WHERE ma_code NOT IN ('BGD', 'PTCHC', 'PDT', 'PTC', 'PVT', 'PKT', 'PNS')
+WHERE ma_code NOT IN ('BGD', 'PTCHC', 'PNS', 'PDT', 'PTC', 'PVT', 'PKT')
   AND NOT EXISTS (SELECT 1 FROM ho_so_nhan_su hs WHERE hs.ma_phong_ban = phong_ban.ma_phong_ban);
 
 
@@ -141,16 +141,20 @@ CREATE INDEX IF NOT EXISTS idx_ho_so_nhan_su_vai_tro_de_xuat
 
 
 -- ============================================================================
--- 4. BỘ DỮ LIỆU MẪU CHUẨN: ĐÚNG 1 TRƯỞNG PHÒNG + 2 NHÂN VIÊN / MỖI PHÒNG BAN
---    Áp dụng cho 5 phòng ban nghiệp vụ: PTCHC, PDT, PTC, PVT, PKT (15 tài khoản)
---    Mật khẩu chung cho toàn bộ 15 tài khoản mẫu: Stn@123
---    (Băm PBKDF2-SHA256 100,000 vòng, khớp 100% với QLCT.DAO.Security.PasswordSecurity)
+-- 4. BỘ DỮ LIỆU MẪU CHUẨN: MỖI PHÒNG BAN CÓ ĐÚNG 1 TRƯỞNG PHÒNG + 2 NHÂN VIÊN
+--    • Phòng Tổ chức – Hành chính (PTCHC — phòng riêng): chỉ seed sẵn 2 Nhân viên Hành chính
+--      (nv_tchc1, nv_tchc2); tài khoản duy nhất 1 Trưởng phòng Hành chính (tp_tchc) sẽ do
+--      Giám đốc trực tiếp tạo ở Bước 1 để không bị dư thành 2 Trưởng phòng.
+--    • 5 phòng ban có sẵn (PNS, PDT, PTC, PVT, PKT): mỗi phòng 1 Trưởng phòng + 2 Nhân viên (15 TK).
+--    • Tổng cộng seed sẵn = 17 tài khoản (mật khẩu chung: Stn@123).
+--      Sau khi Admin tạo 1 giamdoc và Giám đốc tạo 1 tp_tchc -> tròn đủ 20 tài khoản chuẩn.
 -- ============================================================================
 
 DO $$
 DECLARE
     v_pwd_hash   CONSTANT VARCHAR(255) := 'PBKDF2$100000$U1ROX1YwMDdfU0FMVF8xNg==$bwpa7sgTiygbwWIaDtfGVfi06ELnZZvSiHnBX6YFYts=';
     v_pb_ptchc   INT;
+    v_pb_pns     INT;
     v_pb_pdt     INT;
     v_pb_ptc     INT;
     v_pb_pvt     INT;
@@ -160,6 +164,7 @@ DECLARE
     v_pb_id      INT;
 BEGIN
     SELECT ma_phong_ban INTO v_pb_ptchc FROM phong_ban WHERE ma_code = 'PTCHC';
+    SELECT ma_phong_ban INTO v_pb_pns   FROM phong_ban WHERE ma_code = 'PNS';
     SELECT ma_phong_ban INTO v_pb_pdt   FROM phong_ban WHERE ma_code = 'PDT';
     SELECT ma_phong_ban INTO v_pb_ptc   FROM phong_ban WHERE ma_code = 'PTC';
     SELECT ma_phong_ban INTO v_pb_pvt   FROM phong_ban WHERE ma_code = 'PVT';
@@ -167,10 +172,14 @@ BEGIN
 
     FOR v_rec IN
         SELECT * FROM (VALUES
-            -- 1. Phòng Tổ chức – Hành chính (PTCHC): 1 Trưởng phòng + 2 Nhân viên
-            ('tp_tchc',     'Nguyễn Thị Mai Anh',  'tp.tchc@saotrungnam.vn',     4, 'PTCHC', 'NV-TCHC-01', 'Trưởng phòng', 'Trưởng phòng Tổ chức – Hành chính', 'Trưởng phòng Tổ chức – Hành chính', 'Nữ'),
-            ('nv_tchc1',    'Trần Minh Khang',     'nv1.tchc@saotrungnam.vn',    5, 'PTCHC', 'NV-TCHC-02', 'Nhân viên',    'Chuyên viên Hành chính – Cấp TK',   'Nhân viên Hành chính – Cấp tài khoản', 'Nam'),
-            ('nv_tchc2',    'Lê Thảo Vy',          'nv2.tchc@saotrungnam.vn',    5, 'PTCHC', 'NV-TCHC-03', 'Nhân viên',    'Chuyên viên Tổ chức Nhân sự',       'Nhân viên Tổ chức Nhân sự', 'Nữ'),
+            -- 1. Phòng Tổ chức – Hành chính (PTCHC): 2 Nhân viên Hành chính (1 Trưởng phòng duy nhất do Giám đốc tạo ở Bước 1)
+            ('nv_tchc1',    'Trần Minh Khang',     'nv1.tchc@saotrungnam.vn',    5, 'PTCHC', 'NV-TCHC-02', 'Nhân viên',    'Chuyên viên Hành chính – Cấp Email', 'Nhân viên Hành chính', 'Nam'),
+            ('nv_tchc2',    'Lê Thảo Vy',          'nv2.tchc@saotrungnam.vn',    5, 'PTCHC', 'NV-TCHC-03', 'Nhân viên',    'Chuyên viên Văn thư – Hành chính',   'Nhân viên Hành chính', 'Nữ'),
+
+            -- 2. Phòng Nhân sự (PNS — có sẵn riêng biệt): 1 Trưởng phòng + 2 Nhân viên
+            ('tp_nhansu',   'Nguyễn Hoàng Nam',    'tp.nhansu@saotrungnam.vn',   4, 'PNS',   'NV-PNS-01',  'Trưởng phòng', 'Trưởng phòng Nhân sự',               'Trưởng phòng Nhân sự', 'Nam'),
+            ('nv_nhansu1',  'Phạm Thị Lan Anh',    'nv1.nhansu@saotrungnam.vn',  5, 'PNS',   'NV-PNS-02',  'Nhân viên',    'Chuyên viên Cấp TK & Phân quyền',    'Nhân viên Nhân sự',    'Nữ'),
+            ('nv_nhansu2',  'Vũ Quốc Đạt',         'nv2.nhansu@saotrungnam.vn',  5, 'PNS',   'NV-PNS-03',  'Nhân viên',    'Chuyên viên Quản trị Nhân sự',       'Nhân viên Nhân sự',    'Nam'),
 
             -- 2. Phòng Đấu thầu (PDT): 1 Trưởng phòng + 2 Nhân viên
             ('tp_dauthau',  'Phạm Quốc Bảo',       'tp.dauthau@saotrungnam.vn',  4, 'PDT',   'NV-PDT-01',  'Trưởng phòng', 'Trưởng phòng Đấu thầu',             'Trưởng phòng Đấu thầu', 'Nam'),
@@ -195,6 +204,7 @@ BEGIN
     LOOP
         v_pb_id := CASE v_rec.ma_pb_code
             WHEN 'PTCHC' THEN v_pb_ptchc
+            WHEN 'PNS'   THEN v_pb_pns
             WHEN 'PDT'   THEN v_pb_pdt
             WHEN 'PTC'   THEN v_pb_ptc
             WHEN 'PVT'   THEN v_pb_pvt

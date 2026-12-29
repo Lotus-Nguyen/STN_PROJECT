@@ -343,11 +343,14 @@ WHERE ten_dang_nhap IN ('mgr_dauthau', 'mgr_pdt_demo');
 --   • TC-V3-1.4: Kiểm tra dữ liệu mẫu chuẩn 1 Trưởng phòng + 2 Nhân viên cho mỗi phòng ban (15 tài khoản, mật khẩu Stn@123)
 -- ============================================================================
 
--- 4F.1. Xóa các hồ sơ trình duyệt & tài khoản test tạm phát sinh ở V3 Phần 1 & Phần 3 (Luồng Giám đốc -> Phòng TC–HC)
+-- 4F.1. Xóa các hồ sơ trình duyệt, tài khoản Trưởng phòng PTCHC (để Giám đốc tự tạo duy nhất 1 TP TC-HC-NS khi demo) & tài khoản test tạm
 DELETE FROM lich_su_email
 WHERE nguoi_nhan_id IN (
-    SELECT ma_nd FROM nguoi_dung
-    WHERE ten_dang_nhap IN ('tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+    SELECT nd.ma_nd FROM nguoi_dung nd
+    LEFT JOIN ho_so_nhan_su hs ON hs.ma_nd = nd.ma_nd
+    LEFT JOIN phong_ban pb ON pb.ma_phong_ban = hs.ma_phong_ban
+    WHERE nd.ten_dang_nhap IN ('tp_tchc', 'tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+       OR (pb.ma_code = 'PTCHC' AND nd.ma_vai_tro = 4)
 );
 
 DELETE FROM nhat_ky_he_thong
@@ -356,56 +359,82 @@ WHERE hanh_dong IN (
     'TCHC_GUI_GIAM_DOC_DUYET', 'GIAM_DOC_DUYET_HO_SO_TCHC', 'TCHC_CAP_TAI_KHOAN'
 )
    OR nguoi_thuc_hien_id IN (
-       SELECT ma_nd FROM nguoi_dung
-       WHERE ten_dang_nhap IN ('tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+       SELECT nd.ma_nd FROM nguoi_dung nd
+       LEFT JOIN ho_so_nhan_su hs ON hs.ma_nd = nd.ma_nd
+       LEFT JOIN phong_ban pb ON pb.ma_phong_ban = hs.ma_phong_ban
+       WHERE nd.ten_dang_nhap IN ('tp_tchc', 'tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+          OR (pb.ma_code = 'PTCHC' AND nd.ma_vai_tro = 4)
    );
 
 UPDATE ho_so_nhan_su
 SET nguoi_lap_id = NULL
 WHERE nguoi_lap_id IN (
-    SELECT ma_nd FROM nguoi_dung
-    WHERE ten_dang_nhap IN ('tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+    SELECT nd.ma_nd FROM nguoi_dung nd
+    LEFT JOIN ho_so_nhan_su hs ON hs.ma_nd = nd.ma_nd
+    LEFT JOIN phong_ban pb ON pb.ma_phong_ban = hs.ma_phong_ban
+    WHERE nd.ten_dang_nhap IN ('tp_tchc', 'tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+       OR (pb.ma_code = 'PTCHC' AND nd.ma_vai_tro = 4)
 );
 
 DELETE FROM ho_so_nhan_su
 WHERE ma_nhan_vien LIKE 'NV-DEMO%'
    OR ma_nhan_vien LIKE 'NV-TEST%'
    OR ma_nhan_vien LIKE 'NV-TCHC-TEST%'
+   OR ma_nhan_vien = 'NV-TCHC-01'
    OR ma_nd IS NULL
    OR trang_thai_duyet IN ('Chờ Giám đốc duyệt', 'Đã duyệt - Chờ cấp TK', 'Đã cấp tài khoản')
    OR ma_nd IN (
-       SELECT ma_nd FROM nguoi_dung
-       WHERE ten_dang_nhap IN ('tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+       SELECT nd.ma_nd FROM nguoi_dung nd
+       LEFT JOIN ho_so_nhan_su hs ON hs.ma_nd = nd.ma_nd
+       LEFT JOIN phong_ban pb ON pb.ma_phong_ban = hs.ma_phong_ban
+       WHERE nd.ten_dang_nhap IN ('tp_tchc', 'tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+          OR (pb.ma_code = 'PTCHC' AND nd.ma_vai_tro = 4)
    );
 
 UPDATE nguoi_dung
 SET nguoi_tao_id = NULL
 WHERE nguoi_tao_id IN (
     SELECT ma_nd FROM nguoi_dung
-    WHERE ten_dang_nhap IN ('tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+    WHERE ten_dang_nhap IN ('tp_tchc', 'tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
 );
 
 DELETE FROM nguoi_dung
-WHERE ten_dang_nhap IN ('tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi');
+WHERE ten_dang_nhap IN ('tp_tchc', 'tp_tchc_demo', 'nv_kt_moi_demo', 'tp_dt_moi_demo', 'tp_tchc_moi', 'nv_ketoan_moi')
+   OR ma_nd IN (
+       SELECT nd.ma_nd FROM nguoi_dung nd
+       JOIN ho_so_nhan_su hs ON hs.ma_nd = nd.ma_nd
+       JOIN phong_ban pb ON pb.ma_phong_ban = hs.ma_phong_ban
+       WHERE pb.ma_code = 'PTCHC' AND nd.ma_vai_tro = 4
+   );
 
--- 4F.2. Bảo đảm 6 phòng ban hoạt động chuẩn và dọn phòng ban test thừa
-UPDATE phong_ban SET trang_thai = 'Hoạt động'
-WHERE ma_code IN ('BGD', 'PTCHC', 'PDT', 'PTC', 'PVT', 'PKT');
+-- 4F.2. Bảo đảm 7 đơn vị hoạt động chuẩn (PTCHC & PNS là 2 phòng ban RIÊNG BIỆT) và dọn phòng ban test thừa
+UPDATE phong_ban
+SET ten_phong_ban = 'Phòng Tổ chức – Hành chính',
+    mo_ta         = 'Phòng Tổ chức – Hành chính (riêng biệt với Phòng Nhân sự): Trưởng phòng phụ trách hành chính, lập hồ sơ nhân sự (lý lịch) trình Giám đốc duyệt; bộ phận hành chính quản lý cấp email công ty cho các tài khoản',
+    trang_thai    = 'Hoạt động'
+WHERE ma_code = 'PTCHC';
 
-UPDATE phong_ban SET trang_thai = 'Ngưng hoạt động'
+UPDATE phong_ban
+SET ten_phong_ban = 'Phòng Nhân sự',
+    mo_ta         = 'Phòng Nhân sự (có sẵn): xem trạng thái Giám đốc phê duyệt hồ sơ, tạo tài khoản người dùng, gán vai trò/chức năng theo vị trí việc làm, gửi thông tin cho nhân sự và quản lý danh sách nhân sự công ty',
+    trang_thai    = 'Hoạt động'
 WHERE ma_code = 'PNS';
 
+UPDATE phong_ban SET trang_thai = 'Hoạt động'
+WHERE ma_code IN ('BGD', 'PDT', 'PTC', 'PVT', 'PKT');
+
 DELETE FROM phong_ban
-WHERE ma_code NOT IN ('BGD', 'PTCHC', 'PDT', 'PTC', 'PVT', 'PKT', 'PNS')
+WHERE ma_code NOT IN ('BGD', 'PTCHC', 'PNS', 'PDT', 'PTC', 'PVT', 'PKT')
   AND NOT EXISTS (SELECT 1 FROM ho_so_nhan_su hs WHERE hs.ma_phong_ban = phong_ban.ma_phong_ban);
 
--- 4F.3. Khôi phục 15 tài khoản mẫu chuẩn V007 (1 Trưởng phòng + 2 Nhân viên / phòng ban) về trạng thái sạch
+-- 4F.3. Khôi phục 17 tài khoản mẫu chuẩn V007 (2 NV PTCHC + 5 phòng [PNS, PDT, PTC, PVT, PKT] x [1 TP + 2 NV]; 1 TP PTCHC do Giám đốc tự tạo)
 UPDATE nguoi_dung
 SET trang_thai      = 'Hoạt động',
     phien_ban_phien = 1,
     mat_khau        = 'PBKDF2$100000$U1ROX1YwMDdfU0FMVF8xNg==$bwpa7sgTiygbwWIaDtfGVfi06ELnZZvSiHnBX6YFYts='
 WHERE ten_dang_nhap IN (
-    'tp_tchc', 'nv_tchc1', 'nv_tchc2',
+    'nv_tchc1', 'nv_tchc2',
+    'tp_nhansu', 'nv_nhansu1', 'nv_nhansu2',
     'tp_dauthau', 'nv_dauthau1', 'nv_dauthau2',
     'tp_thicong', 'nv_thicong1', 'nv_thicong2',
     'tp_vattu', 'nv_vattu1', 'nv_vattu2',
@@ -417,7 +446,8 @@ SET trang_thai       = 'Đang làm việc',
     trang_thai_duyet = 'Chính thức',
     ly_do_tu_choi    = NULL
 WHERE ma_nhan_vien IN (
-    'NV-TCHC-01', 'NV-TCHC-02', 'NV-TCHC-03',
+    'NV-TCHC-02', 'NV-TCHC-03',
+    'NV-PNS-01',  'NV-PNS-02',  'NV-PNS-03',
     'NV-PDT-01',  'NV-PDT-02',  'NV-PDT-03',
     'NV-PTC-01',  'NV-PTC-02',  'NV-PTC-03',
     'NV-PVT-01',  'NV-PVT-02',  'NV-PVT-03',
@@ -461,28 +491,32 @@ COMMIT;
 -- BẢNG KIỂM TRA NHANH SAU KHI RESET (Hiển thị ngay ở Data Output của pgAdmin 4)
 -- Kỳ vọng:
 --   • so_vai_tro_chuan = 4         (1=Admin hệ thống, 4=Trưởng phòng, 5=Nhân viên, 6=Giám đốc (Manager))
---   • so_phong_ban_hoat_dong = 6   (BGD, PTCHC, PDT, PTC, PVT, PKT)
---   • so_tai_khoan_chuan_v007 = 15 (5 phòng nghiệp vụ x [1 Trưởng phòng + 2 Nhân viên], mật khẩu Stn@123)
---   • so_giam_doc_co_dinh = 0      (sẵn sàng demo SystemAdmin khởi tạo Giám đốc)
+--   • so_phong_ban_hoat_dong = 7   (BGD, PTCHC, PNS, PDT, PTC, PVT, PKT — PTCHC & PNS tách riêng!)
+--   • so_tai_khoan_chuan_v007 = 17 (2 NV PTCHC + 5 phòng [PNS, PDT, PTC, PVT, PKT] x [1 TP + 2 NV], mật khẩu Stn@123)
+--   • so_giam_doc_co_dinh = 0      (sẵn sàng demo SystemAdmin khởi tạo 1 Giám đốc duy nhất)
+--   • so_tp_tchc = 0               (sẵn sàng demo Giám đốc khởi tạo 1 Trưởng phòng Tổ chức – Hành chính duy nhất)
 --   • so_reset_token = 0
 --   • so_error_log = 0
 --   • so_ho_so_chua_duyet = 0      (toàn bộ hồ sơ nền & V007 ở trạng thái 'Chính thức')
---   • so_goi_thau_mau = 2          (GT2026-01 = Trúng thầu, GT2026-02 = Đang chuẩn bị)
 --   • so_migration = 7             (V001 -> V007)
 -- ============================================================================
 SELECT
     (SELECT COUNT(*) FROM vai_tro)                                              AS so_vai_tro_chuan,
     (SELECT COUNT(*) FROM phong_ban WHERE trang_thai = 'Hoạt động')             AS so_phong_ban_hoat_dong,
     (SELECT COUNT(*) FROM nguoi_dung WHERE ten_dang_nhap IN (
-        'tp_tchc', 'nv_tchc1', 'nv_tchc2',
+        'nv_tchc1', 'nv_tchc2',
+        'tp_nhansu', 'nv_nhansu1', 'nv_nhansu2',
         'tp_dauthau', 'nv_dauthau1', 'nv_dauthau2',
         'tp_thicong', 'nv_thicong1', 'nv_thicong2',
         'tp_vattu', 'nv_vattu1', 'nv_vattu2',
         'tp_ketoan', 'nv_ketoan1', 'nv_ketoan2'
     ))                                                                          AS so_tai_khoan_chuan_v007,
     (SELECT COUNT(*) FROM nguoi_dung WHERE la_tai_khoan_co_dinh = TRUE)         AS so_giam_doc_co_dinh,
+    (SELECT COUNT(*) FROM nguoi_dung nd
+        JOIN ho_so_nhan_su hs ON hs.ma_nd = nd.ma_nd
+        JOIN phong_ban pb ON pb.ma_phong_ban = hs.ma_phong_ban
+        WHERE pb.ma_code = 'PTCHC' AND nd.ma_vai_tro = 4 AND nd.trang_thai = 'Hoạt động') AS so_tp_tchc,
     (SELECT COUNT(*) FROM password_reset_token)                                 AS so_reset_token,
     (SELECT COUNT(*) FROM system_error_log)                                     AS so_error_log,
     (SELECT COUNT(*) FROM ho_so_nhan_su WHERE trang_thai_duyet <> 'Chính thức') AS so_ho_so_chua_duyet,
-    (SELECT COUNT(*) FROM ho_so_dau_thau)                                       AS so_goi_thau_mau,
     (SELECT COUNT(*) FROM schema_migrations)                                    AS so_migration;

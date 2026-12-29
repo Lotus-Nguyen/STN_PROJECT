@@ -247,8 +247,10 @@ namespace QLCT.API.Controllers
             if (string.Equals(role, "GiamDoc", StringComparison.OrdinalIgnoreCase)) return "GIAM_DOC";
 
             bool laTp = string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase);
-            if (pb == DepartmentScopeHelper.PTCHC || pb == DepartmentScopeHelper.PNS)
+            if (pb == DepartmentScopeHelper.PTCHC)
                 return laTp ? "TP_TCHC" : "NV_TCHC";
+            if (pb == DepartmentScopeHelper.PNS)
+                return laTp ? "TP_NHANSU" : "NV_NHANSU";
             if (pb == DepartmentScopeHelper.PDT)
                 return laTp ? "TP_DAUTHAU" : "NV_DAUTHAU";
             if (pb == DepartmentScopeHelper.PTC)
@@ -325,14 +327,13 @@ namespace QLCT.API.Controllers
                     {
                         "tchc.dashboard_manager",
                         "tchc.profile.create_submit",
-                        "tchc.profile.track_approval",
-                        "hr.view_all"
+                        "tchc.profile.track_approval"
                     });
                     menus.AddRange(new[]
                     {
-                        new MenuItemDTO { Code = "dashboard_tp_tchc", Label = "Tổng quan TC–HC", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
+                        new MenuItemDTO { Code = "dashboard_tp_tchc", Label = "Tổng quan Hành chính", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
                         new MenuItemDTO { Code = "tchc_submit_hr", Label = "Lập hồ sơ trình duyệt", Path = "/NhanSu/TrinhDuyetHoSo", Icon = "bi-file-earmark-person-fill" },
-                        new MenuItemDTO { Code = "hr_directory", Label = "Danh sách Nhân sự", Path = "/NhanSu", Icon = "bi-people-fill" }
+                        new MenuItemDTO { Code = "tchc_admin_manage", Label = "Quản lý Hành chính", Path = "/PhanHe/QuanLyHanhChinh", Icon = "bi-folder-check" }
                     });
                     break;
 
@@ -340,13 +341,43 @@ namespace QLCT.API.Controllers
                     permissions.AddRange(new[]
                     {
                         "tchc.dashboard_staff",
-                        "tchc.account.issue",
-                        "tchc.account.send_email"
+                        "tchc.email.company"
                     });
                     menus.AddRange(new[]
                     {
-                        new MenuItemDTO { Code = "dashboard_nv_tchc", Label = "Tổng quan Hành chính", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
-                        new MenuItemDTO { Code = "tchc_issue_account", Label = "Cấp TK & Gửi Email", Path = "/NhanSu/TrinhDuyetHoSo?trangThaiDuyet=Đã+duyệt+-+Chờ+cấp+TK", Icon = "bi-key-fill" },
+                        new MenuItemDTO { Code = "dashboard_nv_tchc", Label = "Tổng quan", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
+                        new MenuItemDTO { Code = "tchc_company_email", Label = "Cấp Email công ty", Path = "/PhanHe/CapEmailHanhChinh", Icon = "bi-envelope-at-fill" }
+                    });
+                    break;
+
+                case "TP_NHANSU":
+                    permissions.AddRange(new[]
+                    {
+                        "hr.dashboard_manager",
+                        "hr.view_all",
+                        "hr.account.issue",
+                        "hr.account.assign_role"
+                    });
+                    menus.AddRange(new[]
+                    {
+                        new MenuItemDTO { Code = "dashboard_tp_pns", Label = "Tổng quan Nhân sự", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
+                        new MenuItemDTO { Code = "hr_issue_account_tp", Label = "Cấp TK & Gán vai trò", Path = "/NhanSu/CapTaiKhoanNhanSu", Icon = "bi-key-fill" },
+                        new MenuItemDTO { Code = "hr_directory", Label = "Danh sách Nhân sự", Path = "/NhanSu", Icon = "bi-people-fill" }
+                    });
+                    break;
+
+                case "NV_NHANSU":
+                    permissions.AddRange(new[]
+                    {
+                        "hr.dashboard_staff",
+                        "hr.account.issue",
+                        "hr.account.assign_role",
+                        "hr.monitor_projects"
+                    });
+                    menus.AddRange(new[]
+                    {
+                        new MenuItemDTO { Code = "dashboard_nv_pns", Label = "Tổng quan", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
+                        new MenuItemDTO { Code = "hr_issue_account_nv", Label = "Cấp TK & Gán vai trò", Path = "/NhanSu/CapTaiKhoanNhanSu?trangThaiDuyet=Đã+duyệt+-+Chờ+cấp+TK", Icon = "bi-key-fill" },
                         new MenuItemDTO { Code = "hr_monitor_projects", Label = "Theo dõi NS Công trình", Path = "/PhanHe/TheoDoiNhanSuCongTrinh", Icon = "bi-person-lines-fill" }
                     });
                     break;
@@ -376,7 +407,7 @@ namespace QLCT.API.Controllers
                         new MenuItemDTO { Code = "dashboard_tp_ptc", Label = "Tổng quan Thi công", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
                         new MenuItemDTO { Code = "ptc_projects", Label = "Công trình trúng thầu", Path = "/PhanHe/CongTrinhTrungThau", Icon = "bi-kanban-fill" },
                         new MenuItemDTO { Code = "ptc_assignments", Label = "Phân công nhân sự", Path = "/PhanHe/PhanCongNhanSu", Icon = "bi-person-check-fill" },
-                        new MenuItemDTO { Code = "ptc_monitor", Label = "Nhật ký & Vật tư", Path = "/PhanHe/GiamSatThiCong", Icon = "bi-clipboard-data" }
+                        new MenuItemDTO { Code = "ptc_monitor", Label = "Giám sát Nhật ký thi công", Path = "/PhanHe/GiamSatThiCong", Icon = "bi-clipboard-data" }
                     });
                     break;
 
@@ -387,7 +418,7 @@ namespace QLCT.API.Controllers
                         new MenuItemDTO { Code = "dashboard_nv_ptc", Label = "Tổng quan Công việc", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
                         new MenuItemDTO { Code = "my_projects", Label = "Công trình của tôi", Path = "/PhanHe/CongTrinhCuaToi", Icon = "bi-easel2-fill" },
                         new MenuItemDTO { Code = "write_logs", Label = "Ghi nhật ký", Path = "/PhanHe/GhiNhatKyThiCong", Icon = "bi-journal-plus" },
-                        new MenuItemDTO { Code = "create_materials", Label = "Lập phiếu vật tư", Path = "/PhanHe/LapPhieuVatTu", Icon = "bi-box-seam-fill" }
+                        new MenuItemDTO { Code = "create_materials", Label = "Đề xuất vật tư thi công", Path = "/PhanHe/LapPhieuVatTu", Icon = "bi-box-seam-fill" }
                     });
                     break;
 
@@ -425,9 +456,9 @@ namespace QLCT.API.Controllers
                     menus.AddRange(new[]
                     {
                         new MenuItemDTO { Code = "dashboard_nv_pkt", Label = "Tổng quan Đối soát", Path = "/Home/Dashboard", Icon = "bi-speedometer2" },
-                        new MenuItemDTO { Code = "pkt_readonly_projects", Label = "Tra cứu Công trình", Path = "/PhanHe/TraCuuCongTrinh", Icon = "bi-folder2-open" },
-                        new MenuItemDTO { Code = "pkt_readonly_logs", Label = "Tra cứu Nhật ký", Path = "/PhanHe/TraCuuNhatKy", Icon = "bi-journal-text" },
-                        new MenuItemDTO { Code = "pkt_readonly_materials", Label = "Tra cứu Phiếu vật tư", Path = "/PhanHe/TraCuuPhieuVatTu", Icon = "bi-receipt" }
+                        new MenuItemDTO { Code = "pkt_readonly_projects", Label = "Đối soát Công trình", Path = "/PhanHe/TraCuuCongTrinh", Icon = "bi-folder2-open" },
+                        new MenuItemDTO { Code = "pkt_readonly_logs", Label = "Đối soát Nhật ký", Path = "/PhanHe/TraCuuNhatKy", Icon = "bi-journal-text" },
+                        new MenuItemDTO { Code = "pkt_readonly_materials", Label = "Đối soát Chứng từ", Path = "/PhanHe/TraCuuPhieuVatTu", Icon = "bi-receipt" }
                     });
                     break;
 

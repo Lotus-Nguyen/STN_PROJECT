@@ -30,9 +30,9 @@ namespace QLCT.Web.Controllers
             return (user, null);
         }
 
-        // 1. Danh sách hồ sơ nhân sự kèm bộ lọc (Chỉ Giám đốc & Trưởng phòng TC–HC)
+        // 1. Danh sách hồ sơ nhân sự kèm bộ lọc (Chỉ Giám đốc & Trưởng phòng Nhân sự — PNS)
         [HttpGet]
-        [RequireRoleKeys("GIAM_DOC", "TP_TCHC")]
+        [RequireRoleKeys("GIAM_DOC", "TP_NHANSU")]
         public async Task<IActionResult> Index(int? maPhongBan = null, string? trangThai = null, string? tuKhoa = null)
         {
             var (_, redirect) = KiemTraQuyenManager();
@@ -445,24 +445,15 @@ namespace QLCT.Web.Controllers
         }
 
         // ============================================================
-        // PHẦN 3 (V3) — BƯỚC 2, 4, 5: PHÒNG TỔ CHỨC – HÀNH CHÍNH
-        //   • Trưởng phòng TC–HC: Lập hồ sơ (lý lịch) gửi Giám đốc duyệt
-        //   • Phòng TC–HC (TP & NV Hành chính): Xem kết quả duyệt -> Cấp TK + Gán vai trò + Gửi Email
+        // PHẦN 3 (V3) — BƯỚC 2: TRƯỞNG PHÒNG TỔ CHỨC – HÀNH CHÍNH (PTCHC) LẬP HỒ SƠ TRÌNH GIÁM ĐỐC DUYỆT
         // ============================================================
 
         [HttpGet]
-        [RequireRoleKeys("GIAM_DOC", "TP_TCHC", "NV_TCHC")]
+        [RequireRoleKeys("GIAM_DOC", "TP_TCHC")]
         public async Task<IActionResult> TrinhDuyetHoSo(string? trangThaiDuyet = null)
         {
             var user = SessionHelper.GetUser(HttpContext.Session);
             if (user == null) return RedirectToAction("Login", "Account");
-
-            bool coQuyen = SessionHelper.IsGiamDoc(user) || SessionHelper.IsPhongToChucHanhChinh(user);
-            if (!coQuyen)
-            {
-                TempData["Error"] = "Chỉ Giám đốc hoặc Phòng Tổ chức – Hành chính (PTCHC) mới có quyền truy cập khu vực Trình duyệt & Cấp tài khoản.";
-                return RedirectToAction("Index", "Home");
-            }
 
             string endpoint = string.IsNullOrWhiteSpace(trangThaiDuyet) || trangThaiDuyet == "TatCa"
                 ? "api/NhanSu/tchc/ho-so-trinh-duyet"
@@ -482,10 +473,47 @@ namespace QLCT.Web.Controllers
             ViewBag.DanhSachPhongBan = dsPbHoatDong;
             ViewBag.TrangThaiDuyet = trangThaiDuyet ?? "TatCa";
             ViewBag.CurrentUser = user;
-            ViewBag.CoQuyenLapHoSo = SessionHelper.IsGiamDoc(user) || SessionHelper.IsTruongPhongTchc(user);
-            ViewBag.CoQuyenCapTaiKhoan = SessionHelper.IsGiamDoc(user) || SessionHelper.IsPhongToChucHanhChinh(user);
+            ViewBag.CoQuyenLapHoSo = true;
+            ViewBag.CoQuyenCapTaiKhoan = SessionHelper.IsGiamDoc(user);
+            ViewBag.ActionFilter = nameof(TrinhDuyetHoSo);
 
             return View(hsTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>());
+        }
+
+        // ============================================================
+        // PHẦN 3 (V3) — BƯỚC 4 & 5: PHÒNG NHÂN SỰ (PNS) XEM TRẠNG THÁI DUYỆT -> CẤP TK, GÁN VAI TRÒ & GỬI EMAIL
+        // ============================================================
+
+        [HttpGet]
+        [RequireRoleKeys("GIAM_DOC", "TP_NHANSU", "NV_NHANSU")]
+        public async Task<IActionResult> CapTaiKhoanNhanSu(string? trangThaiDuyet = null)
+        {
+            var user = SessionHelper.GetUser(HttpContext.Session);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            string endpoint = string.IsNullOrWhiteSpace(trangThaiDuyet) || trangThaiDuyet == "TatCa"
+                ? "api/NhanSu/tchc/ho-so-trinh-duyet"
+                : $"api/NhanSu/tchc/ho-so-trinh-duyet?trangThaiDuyet={Uri.EscapeDataString(trangThaiDuyet)}";
+
+            var hsTask = _api.GetAsync<List<HoSoNhanSuDTO>>(endpoint);
+            var pbTask = _api.GetAsync<List<PhongBanDTO>>("api/PhongBan");
+            await Task.WhenAll(hsTask, pbTask);
+
+            if (!hsTask.Result.ThanhCong)
+                TempData["Error"] = hsTask.Result.ThongBao;
+
+            var dsPbHoatDong = (pbTask.Result.DuLieu ?? new List<PhongBanDTO>())
+                .Where(p => p.TrangThai == "Hoạt động" && !string.Equals(p.MaCode, "BGD", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            ViewBag.DanhSachPhongBan = dsPbHoatDong;
+            ViewBag.TrangThaiDuyet = trangThaiDuyet ?? "TatCa";
+            ViewBag.CurrentUser = user;
+            ViewBag.CoQuyenLapHoSo = false;
+            ViewBag.CoQuyenCapTaiKhoan = true;
+            ViewBag.ActionFilter = nameof(CapTaiKhoanNhanSu);
+
+            return View("TrinhDuyetHoSo", hsTask.Result.DuLieu ?? new List<HoSoNhanSuDTO>());
         }
 
         [HttpPost]
@@ -494,12 +522,6 @@ namespace QLCT.Web.Controllers
         {
             var user = SessionHelper.GetUser(HttpContext.Session);
             if (user == null) return RedirectToAction("Login", "Account");
-
-            if (!SessionHelper.IsGiamDoc(user) && !SessionHelper.IsTruongPhongTchc(user))
-            {
-                TempData["Error"] = "Chỉ Trưởng phòng Tổ chức – Hành chính mới có quyền lập hồ sơ nhân sự trình Giám đốc duyệt.";
-                return RedirectToAction(nameof(TrinhDuyetHoSo));
-            }
 
             var res = await _api.PostDataAsync<HoSoNhanSuDTO>("api/NhanSu/tchc/lap-ho-so", dto);
             TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
@@ -519,24 +541,18 @@ namespace QLCT.Web.Controllers
         }
 
         [HttpPost]
-        [RequireRoleKeys("GIAM_DOC", "TP_TCHC", "NV_TCHC")]
+        [RequireRoleKeys("GIAM_DOC", "TP_NHANSU", "NV_NHANSU")]
         public async Task<IActionResult> CapTaiKhoanTchc(TchcCapTaiKhoanDTO dto)
         {
             var user = SessionHelper.GetUser(HttpContext.Session);
             if (user == null) return RedirectToAction("Login", "Account");
-
-            if (!SessionHelper.IsGiamDoc(user) && !SessionHelper.IsPhongToChucHanhChinh(user))
-            {
-                TempData["Error"] = "Chỉ Phòng Tổ chức – Hành chính mới có quyền cấp tài khoản từ hồ sơ đã duyệt.";
-                return RedirectToAction("Index", "Home");
-            }
 
             var res = await _api.PostWithEmailStatusAsync("api/NhanSu/tchc/cap-tai-khoan", dto);
             TempData[res.ThanhCong ? "Success" : "Error"] = res.ThongBao;
             if (res.ThanhCong && !string.IsNullOrWhiteSpace(res.ThongBaoEmail))
                 TempData["Info"] = $"Trạng thái Email: {res.ThongBaoEmail}";
 
-            return RedirectToAction(nameof(TrinhDuyetHoSo));
+            return RedirectToAction(nameof(CapTaiKhoanNhanSu));
         }
     }
 }

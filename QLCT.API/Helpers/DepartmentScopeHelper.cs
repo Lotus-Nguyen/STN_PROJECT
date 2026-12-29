@@ -18,13 +18,17 @@ namespace QLCT.API.Helpers
         public const string PTC = "PTC";     // Phòng Thi công
         public const string PVT = "PVT";     // Phòng Vật tư
         public const string PKT = "PKT";     // Phòng Kế toán
-        public const string PNS = "PNS";     // Phòng Nhân sự (tương thích cũ)
-        public const string PTCHC = "PTCHC"; // Phòng Tổ chức – Hành chính (V3)
+        public const string PNS = "PNS";     // Phòng Nhân sự (có sẵn — cấp tài khoản, gán vai trò & quản lý nhân sự)
+        public const string PTCHC = "PTCHC"; // Phòng Tổ chức – Hành chính (riêng biệt — lập hồ sơ trình duyệt & hành chính/email)
 
         public static bool IsPhongToChucHanhChinh(string? maCodePb)
         {
-            return string.Equals(maCodePb, PTCHC, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(maCodePb, PNS, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(maCodePb, PTCHC, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsPhongNhanSu(string? maCodePb)
+        {
+            return string.Equals(maCodePb, PNS, StringComparison.OrdinalIgnoreCase);
         }
 
         public static (int? MaPhongBan, string MaCodePhongBan) ResolveDepartment(ClaimsPrincipal user, NguoiDungBUS nguoiDungBus)
@@ -46,18 +50,18 @@ namespace QLCT.API.Helpers
             return (maPb, maCode);
         }
 
-        /// <summary>Giám đốc hoặc Trưởng phòng Tổ chức – Hành chính (PTCHC/PNS) được xem nhân sự toàn công ty</summary>
+        /// <summary>Giám đốc hoặc Trưởng phòng Nhân sự (PNS) được xem danh sách nhân sự toàn công ty</summary>
         public static bool CanViewAllCompanyHr(ClaimsPrincipal user, string maCodePb)
         {
             if (user.IsGiamDoc()) return true;
-            return user.IsManager() && IsPhongToChucHanhChinh(maCodePb);
+            return user.IsManager() && IsPhongNhanSu(maCodePb);
         }
 
-        /// <summary>Giám đốc hoặc toàn bộ Phòng Tổ chức – Hành chính (Trưởng phòng + Nhân viên Hành chính)</summary>
+        /// <summary>Giám đốc, Phòng Tổ chức – Hành chính (PTCHC: lập/theo dõi hồ sơ trình duyệt) hoặc Phòng Nhân sự (PNS: xem kết quả duyệt để cấp tài khoản)</summary>
         public static bool CanAccessToChucHanhChinh(ClaimsPrincipal user, string maCodePb)
         {
             if (user.IsGiamDoc()) return true;
-            return IsPhongToChucHanhChinh(maCodePb);
+            return IsPhongToChucHanhChinh(maCodePb) || IsPhongNhanSu(maCodePb);
         }
 
         /// <summary>Xem Nhật ký thi công: Giám đốc, Phòng Thi công (PTC) và Phòng Kế toán (PKT đối soát chỉ đọc)</summary>
@@ -150,11 +154,11 @@ namespace QLCT.API.Helpers
             return user.IsManager() && string.Equals(maCodePb, PDT, StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Phần 5: Theo dõi danh sách & hoạt động nhân sự công trình: Giám đốc, Phòng TC–HC (PTCHC/PNS), Phòng Kế toán (PKT đối soát) hoặc Manager</summary>
+        /// <summary>Phần 5: Theo dõi danh sách & hoạt động nhân sự công trình: Giám đốc, Phòng Nhân sự (PNS), Phòng Kế toán (PKT đối soát) hoặc Manager</summary>
         public static bool CanMonitorProjectStaff(ClaimsPrincipal user, string maCodePb)
         {
             if (user.IsGiamDoc() || user.IsManager()) return true;
-            return IsPhongToChucHanhChinh(maCodePb)
+            return IsPhongNhanSu(maCodePb)
                 || string.Equals(maCodePb, PKT, StringComparison.OrdinalIgnoreCase);
         }
 

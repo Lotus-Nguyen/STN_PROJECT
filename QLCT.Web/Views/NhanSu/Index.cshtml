@@ -5,7 +5,7 @@
     ViewData["Title"] = "Quản lý Hồ sơ Nhân sự";
     var currentUser = SessionHelper.GetUser(Context.Session);
     bool laGiamDocUser = SessionHelper.IsGiamDoc(currentUser);
-    bool xemToanCongTy = laGiamDocUser || SessionHelper.IsPhongToChucHanhChinh(currentUser);
+    bool xemToanCongTy = laGiamDocUser || SessionHelper.IsPhongNhanSu(currentUser);
     var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
     int? maPhongBan = ViewBag.MaPhongBan as int?;
     string? trangThai = ViewBag.TrangThai as string;
@@ -19,7 +19,7 @@
         <p class="mb-0 small" style="color: #CBD5E1;">
             @(laGiamDocUser
                 ? "Giám đốc theo dõi toàn bộ hồ sơ nhân sự trên các phòng ban công ty."
-                : "Trưởng phòng Tổ chức – Hành chính quản lý danh sách hồ sơ lý lịch nhân sự toàn công ty và lập hồ sơ mới trình Giám đốc phê duyệt.")
+                : "Trưởng phòng Nhân sự (PNS) quản lý danh sách hồ sơ nhân sự toàn công ty và cấp tài khoản cho các hồ sơ đã được Giám đốc phê duyệt.")
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -29,13 +29,13 @@
                 <i class="bi bi-patch-check-fill me-1"></i>Duyệt hồ sơ trình duyệt
             </a>
             <a asp-action="TaoTruongPhongTchc" class="btn btn-outline-light px-3">
-                <i class="bi bi-person-badge-fill me-1"></i>Tạo TP TC–HC
+                <i class="bi bi-person-badge-fill me-1"></i>Tạo TP Hành chính
             </a>
         }
         else
         {
-            <a asp-action="TrinhDuyetHoSo" class="btn btn-amber px-4">
-                <i class="bi bi-file-earmark-person-fill me-1"></i>Lập hồ sơ trình Giám đốc
+            <a asp-action="CapTaiKhoanNhanSu" class="btn btn-amber px-4">
+                <i class="bi bi-key-fill me-1"></i>Cấp TK &amp; Gán vai trò
             </a>
         }
         <a asp-controller="Home" asp-action="Dashboard" class="btn btn-outline-light px-3">

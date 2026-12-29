@@ -58,19 +58,28 @@ namespace QLCT.API.Middleware
             }
             catch (Exception ex)
             {
-                string mucDo = XacDinhMucDoLoi(ex);
-                _logger.LogError(ex, "Ngoại lệ chưa xử lý ({MucDo}) tại {Method} {Path}", mucDo, context.Request.Method, context.Request.Path);
-
-                long? dbLogId = await GhiLoiVaoDatabaseAsync(context, ex, mucDo, StatusCodes.Status500InternalServerError);
-                GhiLoiRaFile(context, ex, mucDo, StatusCodes.Status500InternalServerError, dbLogId);
-
-                await TraVeLoiJsonAsync(
-                    context,
-                    StatusCodes.Status500InternalServerError,
-                    "Đã xảy ra lỗi hệ thống ngoài ý muốn. Sự cố đã được tự động ghi nhận vào nhật ký lỗi.",
-                    "INTERNAL_SERVER_ERROR",
-                    dbLogId);
+                await HandleUnhandledExceptionAsync(context, ex, _logger);
             }
+        }
+
+        /// <summary>
+        /// Xử lý ngoại lệ tập trung: ghi đồng thời vào bảng system_error_log (DB) + tệp Logs/error-yyyy-MM-dd.log
+        /// và trả HTTP 500 JSON chuẩn hóa. Được gọi từ catch của Middleware (hoặc trực tiếp khi chạy mô phỏng dưới Visual Studio Debugger).
+        /// </summary>
+        public static async Task HandleUnhandledExceptionAsync(HttpContext context, Exception ex, ILogger? logger = null)
+        {
+            string mucDo = XacDinhMucDoLoi(ex);
+            logger?.LogError(ex, "Ngoại lệ chưa xử lý ({MucDo}) tại {Method} {Path}", mucDo, context.Request.Method, context.Request.Path);
+
+            long? dbLogId = await GhiLoiVaoDatabaseAsync(context, ex, mucDo, StatusCodes.Status500InternalServerError);
+            GhiLoiRaFile(context, ex, mucDo, StatusCodes.Status500InternalServerError, dbLogId);
+
+            await TraVeLoiJsonAsync(
+                context,
+                StatusCodes.Status500InternalServerError,
+                "Đã xảy ra lỗi hệ thống ngoài ý muốn. Sự cố đã được tự động ghi nhận vào nhật ký lỗi.",
+                "INTERNAL_SERVER_ERROR",
+                dbLogId);
         }
 
         private static string XacDinhMucDoLoi(Exception ex)

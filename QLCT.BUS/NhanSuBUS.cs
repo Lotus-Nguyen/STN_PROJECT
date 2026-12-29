@@ -470,8 +470,7 @@ namespace QLCT.BUS
         {
             bool laGiamDoc = string.Equals(callerRole, "GiamDoc", StringComparison.OrdinalIgnoreCase);
             bool laTruongPhongTchc = string.Equals(callerRole, "Manager", StringComparison.OrdinalIgnoreCase)
-                && (string.Equals(callerMaCodePb, "PTCHC", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(callerMaCodePb, "PNS", StringComparison.OrdinalIgnoreCase));
+                && string.Equals(callerMaCodePb, "PTCHC", StringComparison.OrdinalIgnoreCase);
 
             if (!laGiamDoc && !laTruongPhongTchc)
             {
@@ -530,17 +529,16 @@ namespace QLCT.BUS
             return (true, 200, null, msg, null, ketQua);
         }
 
-        // Phần 3 (V3) — Bước 2b: Trưởng phòng TC–HC gửi hồ sơ ('Nháp' / 'Từ chối') lên Giám đốc duyệt
+        // Phần 3 (V3) — Bước 2b: Trưởng phòng Tổ chức – Hành chính (PTCHC) gửi hồ sơ ('Nháp' / 'Từ chối') lên Giám đốc duyệt
         public (bool ThanhCong, int HttpStatus, string? ErrorCode, string ThongBao, HoSoNhanSuDTO? DuLieu)
             GuiHoSoTrinhGiamDoc(int maHs, int nguoiLapId, string callerRole, string callerMaCodePb)
         {
             bool laGiamDoc = string.Equals(callerRole, "GiamDoc", StringComparison.OrdinalIgnoreCase);
             bool laTruongPhongTchc = string.Equals(callerRole, "Manager", StringComparison.OrdinalIgnoreCase)
-                && (string.Equals(callerMaCodePb, "PTCHC", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(callerMaCodePb, "PNS", StringComparison.OrdinalIgnoreCase));
+                && string.Equals(callerMaCodePb, "PTCHC", StringComparison.OrdinalIgnoreCase);
 
             if (!laGiamDoc && !laTruongPhongTchc)
-                return (false, 403, "FORBIDDEN_TCHC_MANAGER_ONLY", "Chỉ Trưởng phòng Tổ chức – Hành chính mới có quyền gửi hồ sơ trình Giám đốc phê duyệt.", null);
+                return (false, 403, "FORBIDDEN_TCHC_MANAGER_ONLY", "Chỉ Trưởng phòng Tổ chức – Hành chính (PTCHC) mới có quyền gửi hồ sơ trình Giám đốc phê duyệt.", null);
 
             var hs = _dao.LayTheoMaHs(maHs);
             if (hs == null)
@@ -567,21 +565,20 @@ namespace QLCT.BUS
             return (true, 200, null, $"Đã gửi hồ sơ '{hs.HoTen}' ({hs.MaNhanVien}) lên Giám đốc phê duyệt.", ketQua);
         }
 
-        // Phần 3 (V3) — Bước 4: Phòng TC–HC cấp tài khoản + gán vai trò từ hồ sơ ĐÃ ĐƯỢC GIÁM ĐỐC DUYỆT
+        // Phần 3 (V3) — Bước 4: Phòng Nhân sự (PNS) xem kết quả Giám đốc đã phê duyệt -> tạo tài khoản, gán vai trò & gửi Email
         public (bool ThanhCong, int HttpStatus, string? ErrorCode, string ThongBao, Dictionary<string, string[]>? FieldErrors, HoSoNhanSuDTO? DuLieu, string? MatKhauTam)
             TchcCapTaiKhoanTuHoSoDaDuyet(TchcCapTaiKhoanDTO dto, int nguoiCapId, string callerRole, string callerMaCodePb)
         {
             bool laGiamDoc = string.Equals(callerRole, "GiamDoc", StringComparison.OrdinalIgnoreCase);
-            bool laPhongTchc = string.Equals(callerMaCodePb, "PTCHC", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(callerMaCodePb, "PNS", StringComparison.OrdinalIgnoreCase);
+            bool laPhongNhanSu = string.Equals(callerMaCodePb, "PNS", StringComparison.OrdinalIgnoreCase);
 
-            if (!laGiamDoc && !laPhongTchc)
+            if (!laGiamDoc && !laPhongNhanSu)
             {
                 return (
                     false,
                     403,
-                    "FORBIDDEN_TCHC_ONLY",
-                    "Chỉ Phòng Tổ chức – Hành chính (PTCHC) mới có quyền cấp tài khoản người dùng từ hồ sơ đã được Giám đốc phê duyệt.",
+                    "FORBIDDEN_HR_ONLY",
+                    "Chỉ Phòng Nhân sự (PNS) mới có quyền tạo tài khoản người dùng và gán vai trò từ hồ sơ đã được Giám đốc phê duyệt.",
                     null,
                     null,
                     null);

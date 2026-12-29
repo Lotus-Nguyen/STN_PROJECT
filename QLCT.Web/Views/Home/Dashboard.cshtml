@@ -15,121 +15,152 @@
     };
 }
 
-<div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-    <div>
-        <span class="qlct-header-tag">
-            <i class="bi @(Model.IsManagerRole ? "bi-award-fill" : "bi-person-workspace")"></i>
-            @Model.HeaderTag
-        </span>
-        <h3 class="fw-bold mb-1">@Model.PageTitle</h3>
-        <p class="mb-0 small" style="color: #CBD5E1;">@Model.Subtitle</p>
-    </div>
-    <div class="text-md-end flex-shrink-0">
-        <div class="badge bg-light text-dark px-3 py-2 fw-semibold">
-            <i class="bi bi-shield-check text-primary me-1"></i>@Model.DepartmentName · @Model.RoleBadge
+@if (!Model.IsManagerRole)
+{
+    <!-- MÀN HÌNH TỔNG QUAN NHÂN VIÊN: Giao diện trống sạch kèm lời chào Welcome (tách biệt hoàn toàn với Bảng điều hành của Trưởng phòng) -->
+    <div class="d-flex flex-column align-items-center justify-content-center text-center py-5 my-4" style="min-height: 56vh;">
+        <div class="qlct-card px-4 py-5 px-md-5 shadow-sm" style="max-width: 640px; width: 100%;">
+            <div class="mb-3">
+                <span class="qlct-stat-icon icon-cobalt mx-auto" style="width: 64px; height: 64px; font-size: 1.75rem;">
+                    <i class="bi bi-person-check-fill"></i>
+                </span>
+            </div>
+            <div class="text-uppercase fw-bold small text-primary mb-2" style="letter-spacing: 0.14em;">
+                WELCOME · HỆ THỐNG QUẢN LÝ CÔNG TRÌNH STN
+            </div>
+            <h2 class="fw-bold text-dark mb-2">
+                Chào mừng, @(Model.CurrentUser?.HoTen ?? "Nhân viên")!
+            </h2>
+            <div class="mb-3">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 fw-semibold">
+                    <i class="bi bi-person-badge me-1"></i>@Model.RoleBadge · @Model.DepartmentName
+                </span>
+            </div>
+            <p class="text-muted mb-0 mx-auto" style="max-width: 480px;">
+                @Model.Subtitle
+            </p>
         </div>
     </div>
-</div>
-
-<!-- Thông báo rõ phạm vi quyền của Role hiện tại -->
-<div class="alert alert-info d-flex align-items-center gap-2 mb-4 py-2 small">
-    <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
-    <div><strong>Phạm vi màn hình:</strong> @Model.ScopeNotice</div>
-</div>
-
-<!-- Thẻ KPI riêng của từng Role -->
-@if (Model.Kpis.Count > 0)
+}
+else
 {
-    <div class="row g-3 mb-4">
-        @foreach (var kpi in Model.Kpis)
-        {
-            <div class="col-sm-6 col-xl-@kpiCol">
-                <div class="qlct-stat-card @kpi.AccentClass d-flex align-items-center justify-content-between h-100">
-                    <div>
-                        <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">@kpi.Label</div>
-                        <div class="fs-2 fw-bold text-dark mt-1 font-mono-tech">@kpi.Value</div>
-                        <div class="small text-muted">@kpi.SubText</div>
+    <!-- MÀN HÌNH TỔNG QUAN GIÁM ĐỐC / TRƯỞNG PHÒNG: Bảng điều hành quản lý -->
+    <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+            <span class="qlct-header-tag">
+                <i class="bi bi-award-fill"></i>
+                @Model.HeaderTag
+            </span>
+            <h3 class="fw-bold mb-1">@Model.PageTitle</h3>
+            <p class="mb-0 small" style="color: #CBD5E1;">@Model.Subtitle</p>
+        </div>
+        <div class="text-md-end flex-shrink-0">
+            <div class="badge bg-light text-dark px-3 py-2 fw-semibold">
+                <i class="bi bi-shield-check text-primary me-1"></i>@Model.DepartmentName · @Model.RoleBadge
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo rõ phạm vi quyền của Role hiện tại -->
+    <div class="alert alert-info d-flex align-items-center gap-2 mb-4 py-2 small">
+        <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
+        <div><strong>Phạm vi màn hình:</strong> @Model.ScopeNotice</div>
+    </div>
+
+    <!-- Thẻ KPI quản lý -->
+    @if (Model.Kpis.Count > 0)
+    {
+        <div class="row g-3 mb-4">
+            @foreach (var kpi in Model.Kpis)
+            {
+                <div class="col-sm-6 col-xl-@kpiCol">
+                    <div class="qlct-stat-card @kpi.AccentClass d-flex align-items-center justify-content-between h-100">
+                        <div>
+                            <div class="text-uppercase small fw-bold text-muted" style="letter-spacing: 0.04em;">@kpi.Label</div>
+                            <div class="fs-2 fw-bold text-dark mt-1 font-mono-tech">@kpi.Value</div>
+                            <div class="small text-muted">@kpi.SubText</div>
+                        </div>
+                        <span class="qlct-stat-icon @kpi.IconClass">
+                            <i class="bi @kpi.Icon"></i>
+                        </span>
                     </div>
-                    <span class="qlct-stat-icon @kpi.IconClass">
-                        <i class="bi @kpi.Icon"></i>
-                    </span>
                 </div>
-            </div>
-        }
-    </div>
-}
-
-<!-- Các chức năng chính đúng thẩm quyền Role (KHÔNG hiển thị dư) -->
-@if (Model.QuickActions.Count > 0)
-{
-    <div class="row g-3 mb-4">
-        @foreach (var act in Model.QuickActions)
-        {
-            <div class="col-md-@actionCol">
-                <a href="@act.Url" class="poster-action-card">
-                    <div>
-                        <span class="qlct-stat-icon @act.IconClass mb-3"><i class="bi @act.Icon"></i></span>
-                        <h5 class="fw-bold mb-1">@act.Title</h5>
-                        <p class="text-muted small mb-0">@act.Description</p>
-                    </div>
-                    <div class="mt-3 fw-bold small" style="color: var(--qlct-accent);">
-                        @act.ButtonText <i class="bi bi-arrow-right ms-1"></i>
-                    </div>
-                </a>
-            </div>
-        }
-    </div>
-}
-
-<!-- Dữ liệu thực tế cho đúng phạm vi giai đoạn này: Giám đốc & Phòng Tổ chức – Hành chính (Lập hồ sơ -> Duyệt -> Cấp tài khoản) -->
-@if (Model.RoleKey is "GIAM_DOC" or "TP_TCHC" or "NV_TCHC")
-{
-    <div class="qlct-card overflow-hidden mb-4">
-        <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
-            <h6 class="fw-bold mb-0">
-                @if (Model.RoleKey == "GIAM_DOC")
-                {
-                    <i class="bi bi-patch-check-fill text-warning me-2"></i><span>Hồ sơ nhân sự đang chờ Giám đốc phê duyệt</span>
-                }
-                else if (Model.RoleKey == "TP_TCHC")
-                {
-                    <i class="bi bi-file-earmark-person-fill text-primary me-2"></i><span>Danh sách hồ sơ trình Giám đốc duyệt gần đây</span>
-                }
-                else
-                {
-                    <i class="bi bi-key-fill text-primary me-2"></i><span>Hồ sơ Giám đốc đã phê duyệt — Sẵn sàng cấp tài khoản &amp; gửi Email</span>
-                }
-            </h6>
-            <a href="@(Model.RoleKey == "GIAM_DOC" ? "/NhanSu/DuyetHoSo" : "/NhanSu/TrinhDuyetHoSo")" class="btn btn-outline-primary btn-sm">Xem đầy đủ</a>
+            }
         </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle small mb-0">
-                <thead>
-                    <tr>
-                        <th>Nhân sự</th>
-                        <th>Phòng ban</th>
-                        <th>Vị trí việc làm</th>
-                        <th>Vai trò đề xuất</th>
-                        <th>Trạng thái</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.HoSoList.Count == 0)
+    }
+
+    <!-- Các chức năng chính đúng thẩm quyền quản lý -->
+    @if (Model.QuickActions.Count > 0)
+    {
+        <div class="row g-3 mb-4">
+            @foreach (var act in Model.QuickActions)
+            {
+                <div class="col-md-@actionCol">
+                    <a href="@act.Url" class="poster-action-card">
+                        <div>
+                            <span class="qlct-stat-icon @act.IconClass mb-3"><i class="bi @act.Icon"></i></span>
+                            <h5 class="fw-bold mb-1">@act.Title</h5>
+                            <p class="text-muted small mb-0">@act.Description</p>
+                        </div>
+                        <div class="mt-3 fw-bold small" style="color: var(--qlct-accent);">
+                            @act.ButtonText <i class="bi bi-arrow-right ms-1"></i>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Dữ liệu thực tế cho Giám đốc, Trưởng phòng Tổ chức – Hành chính & Trưởng phòng Nhân sự -->
+    @if (Model.RoleKey is "GIAM_DOC" or "TP_TCHC" or "TP_NHANSU")
+    {
+        <div class="qlct-card overflow-hidden mb-4">
+            <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0">
+                    @if (Model.RoleKey == "GIAM_DOC")
                     {
-                        <tr><td colspan="5" class="text-center text-muted py-4">Hiện chưa có hồ sơ nào trong danh mục này.</td></tr>
+                        <i class="bi bi-patch-check-fill text-warning me-2"></i><span>Hồ sơ nhân sự đang chờ Giám đốc phê duyệt</span>
                     }
-                    @foreach (var hs in Model.HoSoList)
+                    else if (Model.RoleKey == "TP_TCHC")
                     {
+                        <i class="bi bi-file-earmark-person-fill text-primary me-2"></i><span>Danh sách hồ sơ trình Giám đốc duyệt gần đây</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-key-fill text-primary me-2"></i><span>Hồ sơ Giám đốc đã duyệt — Sẵn sàng cấp tài khoản &amp; gán vai trò</span>
+                    }
+                </h6>
+                <a href="@(Model.RoleKey == "GIAM_DOC" ? "/NhanSu/DuyetHoSo" : Model.RoleKey == "TP_TCHC" ? "/NhanSu/TrinhDuyetHoSo" : "/NhanSu/CapTaiKhoanNhanSu")" class="btn btn-outline-primary btn-sm">Xem đầy đủ</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small mb-0">
+                    <thead>
                         <tr>
-                            <td><strong>@hs.HoTen</strong> <span class="text-muted font-mono-tech">(@hs.MaNhanVien)</span></td>
-                            <td>@(hs.TenPhongBan ?? "—")</td>
-                            <td>@(hs.ViTriViecLam ?? hs.ChucDanh)</td>
-                            <td><span class="status-pill status-pill-info">@(hs.TenVaiTroDeXuat ?? (hs.VaiTroDeXuat == 4 ? "Trưởng phòng" : "Nhân viên"))</span></td>
-                            <td><span class="badge bg-primary-subtle text-primary border">@hs.TrangThaiDuyet</span></td>
+                            <th>Nhân sự</th>
+                            <th>Phòng ban</th>
+                            <th>Vị trí việc làm</th>
+                            <th>Vai trò đề xuất</th>
+                            <th>Trạng thái</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @if (Model.HoSoList.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Hiện chưa có hồ sơ nào trong danh mục này.</td></tr>
+                        }
+                        @foreach (var hs in Model.HoSoList)
+                        {
+                            <tr>
+                                <td><strong>@hs.HoTen</strong> <span class="text-muted font-mono-tech">(@hs.MaNhanVien)</span></td>
+                                <td>@(hs.TenPhongBan ?? "—")</td>
+                                <td>@(hs.ViTriViecLam ?? hs.ChucDanh)</td>
+                                <td><span class="status-pill status-pill-info">@(hs.TenVaiTroDeXuat ?? (hs.VaiTroDeXuat == 4 ? "Trưởng phòng" : "Nhân viên"))</span></td>
+                                <td><span class="badge bg-primary-subtle text-primary border">@hs.TrangThaiDuyet</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    }
 }

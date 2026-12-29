@@ -1,11 +1,14 @@
 @model List<QLCT.DTO.HoSoNhanSuDTO>
 @using QLCT.DTO
 @{
-    ViewData["Title"] = "Trình duyệt Hồ sơ & Cấp tài khoản — Phòng Tổ chức – Hành chính";
     var dsPhongBan = ViewBag.DanhSachPhongBan as List<PhongBanDTO> ?? new List<PhongBanDTO>();
     string trangThaiDuyet = ViewBag.TrangThaiDuyet as string ?? "TatCa";
     bool coQuyenLapHoSo = ViewBag.CoQuyenLapHoSo == true;
     bool coQuyenCapTaiKhoan = ViewBag.CoQuyenCapTaiKhoan == true;
+    string actionFilter = ViewBag.ActionFilter as string ?? (coQuyenLapHoSo ? "TrinhDuyetHoSo" : "CapTaiKhoanNhanSu");
+    ViewData["Title"] = coQuyenLapHoSo && !coQuyenCapTaiKhoan
+        ? "Lập Hồ sơ Nhân sự trình Giám đốc — Phòng Tổ chức – Hành chính"
+        : "Cấp Tài khoản & Gán Vai trò — Phòng Nhân sự";
 
     int soChoGd = Model.Count(x => x.TrangThaiDuyet == "Chờ Giám đốc duyệt");
     int soDaDuyetChoCap = Model.Count(x => x.TrangThaiDuyet == "Đã duyệt - Chờ cấp TK");
@@ -15,10 +18,15 @@
 
 <div class="qlct-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
-        <span class="qlct-header-tag"><i class="bi bi-building-check"></i> Phòng Tổ chức – Hành chính (PTCHC)</span>
-        <h3 class="fw-bold mb-1">Hồ sơ Nhân sự trình Giám đốc duyệt &amp; Cấp tài khoản</h3>
+        <span class="qlct-header-tag">
+            <i class="bi @(coQuyenLapHoSo && !coQuyenCapTaiKhoan ? "bi-building-check" : "bi-people-fill")"></i>
+            @(coQuyenLapHoSo && !coQuyenCapTaiKhoan ? "Phòng Tổ chức – Hành chính (PTCHC)" : "Phòng Nhân sự (PNS)")
+        </span>
+        <h3 class="fw-bold mb-1">
+            @(coQuyenLapHoSo && !coQuyenCapTaiKhoan ? "Lập Hồ sơ Nhân sự (Lý lịch) trình Giám đốc duyệt" : "Xem Kết quả Duyệt & Cấp Tài khoản Người dùng")
+        </h3>
         <p class="mb-0 small" style="color: #CBD5E1;">
-            Quy trình chuẩn: <strong>Trưởng phòng TC–HC lập hồ sơ (lý lịch)</strong> → <strong>Giám đốc phê duyệt</strong> → <strong>Phòng TC–HC cấp tài khoản, gán vai trò theo vị trí &amp; gửi Email</strong>.
+            Quy trình chuẩn: <strong>Trưởng phòng Tổ chức – Hành chính (PTCHC) lập hồ sơ lý lịch</strong> → <strong>Giám đốc phê duyệt</strong> → <strong>Phòng Nhân sự (PNS) xem kết quả duyệt, tạo tài khoản, gán vai trò &amp; gửi Email cho nhân sự</strong>.
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -167,7 +175,7 @@
             @foreach (var (val, label, icon) in tabs)
             {
                 bool active = string.Equals(trangThaiDuyet, val, StringComparison.OrdinalIgnoreCase);
-                <a asp-action="TrinhDuyetHoSo" asp-route-trangThaiDuyet="@val"
+                <a asp-action="@actionFilter" asp-route-trangThaiDuyet="@val"
                    class="btn btn-sm @(active ? "btn-navy" : "btn-outline-secondary") px-3">
                     <i class="bi @icon me-1"></i>@label
                 </a>

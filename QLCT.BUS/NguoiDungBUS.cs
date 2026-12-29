@@ -296,6 +296,18 @@ namespace QLCT.BUS
                     null);
             }
 
+            if (_dao.DaCoTruongPhongHoatDong(maPbPtchc.Value))
+            {
+                return (
+                    false,
+                    409,
+                    "TP_TCHC_ALREADY_EXISTS",
+                    "Phòng Tổ chức – Hành chính (PTCHC) đã có 1 Trưởng phòng đang hoạt động. Mỗi phòng ban chỉ được bố trí duy nhất 1 Trưởng phòng.",
+                    null,
+                    null,
+                    null);
+            }
+
             string username = dto!.TenDangNhap.Trim();
             string email = dto.Email.Trim();
 

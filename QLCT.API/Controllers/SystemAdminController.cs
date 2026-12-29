@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QLCT.API.Helpers;
+using QLCT.API.Middleware;
 using QLCT.API.Services;
 using QLCT.BUS;
 using QLCT.DAO.Logging;
@@ -23,15 +25,18 @@ namespace QLCT.API.Controllers
         private readonly SystemAdminBUS _bus;
         private readonly NhatKyHeThongBUS _nhatKyBus;
         private readonly IEmailService _emailService;
+        private readonly ILogger<SystemAdminController> _logger;
 
         public SystemAdminController(
             SystemAdminBUS bus,
             NhatKyHeThongBUS nhatKyBus,
-            IEmailService emailService)
+            IEmailService emailService,
+            ILogger<SystemAdminController> logger)
         {
             _bus = bus;
             _nhatKyBus = nhatKyBus;
             _emailService = emailService;
+            _logger = logger;
         }
 
         // 1a. GET: api/system-admin/giam-doc — Kiểm tra trạng thái khởi tạo Giám đốc cố định
@@ -116,11 +121,24 @@ namespace QLCT.API.Controllers
 
         // 3a-test. POST: api/system-admin/error-logs/mo-phong — Chỉ SystemAdmin: mô phỏng 1 ngoại lệ để kiểm chứng GlobalExceptionMiddleware
         [HttpPost("error-logs/mo-phong")]
-        public IActionResult MoPhongNgoaiLe([FromQuery] string? moTa = null)
+        public async Task<IActionResult> MoPhongNgoaiLe([FromQuery] string? moTa = null)
         {
             string detail = string.IsNullOrWhiteSpace(moTa)
                 ? "Ngoại lệ mô phỏng kiểm thử GlobalExceptionMiddleware (Phần 4)."
                 : moTa.Trim();
+
+            if (Debugger.IsAttached)
+            {
+                // Khi chạy bằng F5 (Start Debugging) trong Visual Studio, tránh bị VS dừng breakpoint vô hạn gây treo trình duyệt:
+                // vẫn đi qua đúng luồng xử lý tập trung của GlobalExceptionMiddleware để ghi DB + file .log và trả HTTP 500 JSON.
+                var simulatedEx = new InvalidOperationException(detail)
+                {
+                    Source = "QLCT.API.Controllers.SystemAdminController.MoPhongNgoaiLe"
+                };
+                await GlobalExceptionMiddleware.HandleUnhandledExceptionAsync(HttpContext, simulatedEx, _logger);
+                return new EmptyResult();
+            }
+
             throw new InvalidOperationException(detail);
         }
 

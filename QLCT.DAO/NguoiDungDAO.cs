@@ -455,7 +455,18 @@ namespace QLCT.DAO
                 .FirstOrDefault();
         }
 
-        // Phần 3 (V3) — Bước 1: Giám đốc tạo tài khoản Trưởng phòng Tổ chức – Hành chính (PTCHC)
+        // Kiểm tra phòng ban đã có Trưởng phòng đang hoạt động hay chưa (quy định mỗi phòng ban chỉ có duy nhất 1 Trưởng phòng)
+        public bool DaCoTruongPhongHoatDong(int maPhongBan)
+        {
+            return (from nd in _context.NguoiDungs
+                    join hs in _context.HoSoNhanSus on nd.MaNd equals hs.MaNd
+                    where hs.MaPhongBan == maPhongBan
+                       && nd.MaVaiTro == 4
+                       && nd.TrangThai == "Hoạt động"
+                    select nd.MaNd).Any();
+        }
+
+        // Phần 3 (V3) — Bước 1: Giám đốc tạo tài khoản Trưởng phòng Tổ chức – Hành chính – Nhân sự (PTCHC)
         public NguoiDungResponseDTO TaoTruongPhongToChucHanhChinh(
             TaoTruongPhongTchcDTO dto,
             int maPhongBanPtchc,

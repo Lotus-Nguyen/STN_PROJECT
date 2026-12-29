@@ -50,14 +50,37 @@ namespace QLCT.Web.Controllers
             "Theo dõi tiến độ, hợp đồng và báo cáo cảnh báo trễ hạn",
             "Phê duyệt các đề xuất cấp Ban Giám đốc");
 
-        // ==================== NHÂN VIÊN HÀNH CHÍNH (PTCHC) ====================
+        // ==================== PHÒNG TỔ CHỨC – HÀNH CHÍNH (PTCHC — RIÊNG BIỆT) ====================
+        [HttpGet]
+        [RequireRoleKeys("TP_TCHC")]
+        public IActionResult QuanLyHanhChinh() => RenderFrame(
+            "Phòng Tổ chức – Hành chính (PTCHC) — Cấp Trưởng phòng",
+            "Quản lý Văn thư & Hành chính Nội bộ",
+            "Khu vực dành riêng cho Trưởng phòng Tổ chức – Hành chính quản trị quy chế, văn thư hành chính và hồ sơ nội bộ của công ty.",
+            "Khác với Nhân viên Hành chính (chỉ có menu Cấp Email công ty) và tách riêng với Phòng Nhân sự (cấp tài khoản & danh sách nhân sự).",
+            "bi-folder-check",
+            "Quản trị văn bản, quyết định bổ nhiệm và biểu mẫu hành chính",
+            "Theo dõi công tác hành chính định kỳ của các phòng ban");
+
         [HttpGet]
         [RequireRoleKeys("NV_TCHC")]
+        public IActionResult CapEmailHanhChinh() => RenderFrame(
+            "Phòng Tổ chức – Hành chính (PTCHC) — Cấp Nhân viên",
+            "Cấp & Quản lý Email Công ty cho các Tài khoản",
+            "Khu vực dành riêng cho Nhân viên Hành chính thực hiện cấp mới, đồng bộ hộp thư email tên miền công ty (@saotrungnam.vn) cho các tài khoản nhân sự.",
+            "Nhân viên Hành chính chỉ có menu riêng này (không có form lập hồ sơ trình duyệt của Trưởng phòng Hành chính và không có menu cấp tài khoản/gán vai trò của Phòng Nhân sự).",
+            "bi-envelope-at-fill",
+            "Cấp địa chỉ email công ty (@saotrungnam.vn) cho nhân sự mới",
+            "Quản lý danh bạ hộp thư nội bộ và thu hồi email khi nghỉ việc");
+
+        // ==================== NHÂN VIÊN PHÒNG NHÂN SỰ (PNS — RIÊNG BIỆT) ====================
+        [HttpGet]
+        [RequireRoleKeys("NV_NHANSU")]
         public IActionResult TheoDoiNhanSuCongTrinh() => RenderFrame(
-            "Phòng Tổ chức – Hành chính — Cấp Nhân viên",
+            "Phòng Nhân sự (PNS) — Cấp Nhân viên",
             "Theo dõi Nhân sự tham gia Công trình",
-            "Khu vực dành cho Nhân viên Hành chính theo dõi tình hình điều động và tham gia công trình của nhân sự sau khi đã cấp tài khoản.",
-            "Khác với Trưởng phòng TC–HC (lập hồ sơ trình duyệt & quản lý nhân sự), chức năng này hiển thị trên menu Nhân viên Hành chính và sẽ kết nối dữ liệu công trình ở giai đoạn tiếp theo.",
+            "Khu vực dành cho Nhân viên Phòng Nhân sự theo dõi tình hình điều động và tham gia công trình của nhân sự sau khi đã cấp tài khoản.",
+            "Khác với Trưởng phòng Nhân sự (quản lý Danh sách Nhân sự toàn công ty), chức năng này hiển thị trên menu Nhân viên Nhân sự và sẽ kết nối dữ liệu công trình ở giai đoạn tiếp theo.",
             "bi-person-lines-fill",
             "Tra cứu nhân sự đang tham gia từng công trình",
             "Theo dõi lịch sử điều động và biến động nhân sự");
@@ -113,12 +136,12 @@ namespace QLCT.Web.Controllers
         [RequireRoleKeys("TP_THICONG")]
         public IActionResult GiamSatThiCong() => RenderFrame(
             "Phòng Thi công (PTC) — Cấp Trưởng phòng",
-            "Giám sát Tổng hợp Nhật ký & Phiếu Vật tư",
-            "Khu vực dành cho Trưởng phòng Thi công theo dõi tổng hợp nhật ký thi công công trường và tiến độ duyệt phiếu vật tư của các đội thi công.",
+            "Giám sát Nhật ký Thi công Toàn phòng",
+            "Khu vực dành cho Trưởng phòng Thi công theo dõi tổng hợp nhật ký thi công hiện trường và tiến độ của các đội thi công.",
             "Khác với Nhân viên Thi công (chỉ thao tác trên công trình cá nhân được giao).",
             "bi-clipboard-data",
-            "Theo dõi tổng hợp nhật ký thi công của các kỹ sư",
-            "Giám sát trạng thái đề xuất vật tư toàn phòng Thi công");
+            "Theo dõi tổng hợp nhật ký thi công của các kỹ sư hiện trường",
+            "Kiểm soát tiến độ hoàn thành hạng mục và sự cố phát sinh");
 
         [HttpGet]
         [RequireRoleKeys("NV_THICONG")]
@@ -146,12 +169,12 @@ namespace QLCT.Web.Controllers
         [RequireRoleKeys("NV_THICONG")]
         public IActionResult LapPhieuVatTu() => RenderFrame(
             "Phòng Thi công (PTC) — Cấp Nhân viên",
-            "Lập Phiếu Đề xuất Vật tư",
-            "Khu vực dành riêng cho Nhân viên Thi công lập phiếu đề xuất cung ứng vật tư gửi Phòng Vật tư kiểm tra.",
-            "Nhân viên Thi công chỉ có chức năng lập phiếu đề xuất, không có quyền phê duyệt của Phòng Vật tư hay Phòng Kế toán.",
+            "Đề xuất Vật tư Thi công Hiện trường",
+            "Khu vực dành riêng cho Nhân viên Thi công gửi phiếu đề xuất nhu cầu vật tư tại công trường sang Phòng Vật tư kiểm tra.",
+            "Nhân viên Thi công chỉ có chức năng gửi đề xuất hiện trường, không có quyền phê duyệt hay quản lý kho của Phòng Vật tư.",
             "bi-box-seam-fill",
-            "Lập phiếu đề xuất chủng loại và số lượng vật tư công trường",
-            "Theo dõi trạng thái xử lý phiếu đã gửi");
+            "Lập phiếu đề xuất nhu cầu vật tư cho công trình đang phụ trách",
+            "Theo dõi trạng thái xử lý phiếu đã gửi sang Phòng Vật tư");
 
         // ==================== PHÒNG VẬT TƯ (PVT) ====================
         [HttpGet]
@@ -214,7 +237,7 @@ namespace QLCT.Web.Controllers
         [RequireRoleKeys("NV_KETOAN")]
         public IActionResult TraCuuCongTrinh() => RenderFrame(
             "Phòng Kế toán (PKT) — Cấp Nhân viên (Chỉ đọc)",
-            "Tra cứu Công trình (Chế độ Chỉ đọc)",
+            "Đối soát Công trình (Chế độ Chỉ đọc)",
             "Khu vực dành riêng cho Nhân viên Kế toán tra cứu danh sách công trình, hợp đồng và tiến độ ở chế độ Chỉ đọc (Read-only).",
             "Nhân viên Kế toán chỉ có quyền đọc đối soát, không có quyền phê duyệt tài chính hay chỉnh sửa dữ liệu.",
             "bi-folder2-open",
@@ -225,7 +248,7 @@ namespace QLCT.Web.Controllers
         [RequireRoleKeys("NV_KETOAN")]
         public IActionResult TraCuuNhatKy() => RenderFrame(
             "Phòng Kế toán (PKT) — Cấp Nhân viên (Chỉ đọc)",
-            "Tra cứu Nhật ký Thi công (Chế độ Chỉ đọc)",
+            "Đối soát Nhật ký Thi công (Chế độ Chỉ đọc)",
             "Khu vực dành riêng cho Nhân viên Kế toán tra cứu nhật ký thi công ở chế độ Chỉ đọc để đối chiếu nhân công và tiến độ thực tế.",
             "Chỉ hiển thị ở chế độ xem (Read-only), không có nút ghi/sửa/xóa nhật ký.",
             "bi-journal-text",
@@ -236,11 +259,11 @@ namespace QLCT.Web.Controllers
         [RequireRoleKeys("NV_KETOAN")]
         public IActionResult TraCuuPhieuVatTu() => RenderFrame(
             "Phòng Kế toán (PKT) — Cấp Nhân viên (Chỉ đọc)",
-            "Tra cứu Phiếu Vật tư (Chế độ Chỉ đọc)",
-            "Khu vực dành riêng cho Nhân viên Kế toán tra cứu phiếu đề xuất vật tư và kiểm tra chứng từ ở chế độ Chỉ đọc.",
+            "Đối soát Chứng từ & Phiếu Đề xuất (Chế độ Chỉ đọc)",
+            "Khu vực dành riêng cho Nhân viên Kế toán tra cứu chứng từ và phiếu đề xuất ở chế độ Chỉ đọc phục vụ kiểm tra hạch toán.",
             "Không có nút phê duyệt tài chính (chức năng phê duyệt chỉ nằm trên màn hình của Trưởng phòng Kế toán).",
             "bi-receipt",
-            "Tra cứu danh sách và chi tiết phiếu vật tư (Read-only)",
-            "Đối chiếu chứng từ mua sắm và lịch sử phê duyệt");
+            "Tra cứu danh sách và chi tiết chứng từ/phiếu mua sắm (Read-only)",
+            "Đối chiếu hóa đơn và lịch sử phê duyệt tài chính");
     }
 }

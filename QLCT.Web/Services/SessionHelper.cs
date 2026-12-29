@@ -76,7 +76,12 @@ namespace QLCT.Web.Services
 
         public static bool IsPhongToChucHanhChinh(NguoiDungResponseDTO? user)
         {
-            return IsDepartment(user, "PTCHC") || IsDepartment(user, "PNS");
+            return IsDepartment(user, "PTCHC");
+        }
+
+        public static bool IsPhongNhanSu(NguoiDungResponseDTO? user)
+        {
+            return IsDepartment(user, "PNS");
         }
 
         public static bool IsTruongPhongTchc(NguoiDungResponseDTO? user)
@@ -87,6 +92,16 @@ namespace QLCT.Web.Services
         public static bool IsNhanVienTchc(NguoiDungResponseDTO? user)
         {
             return IsUser(user) && IsPhongToChucHanhChinh(user);
+        }
+
+        public static bool IsTruongPhongNhanSu(NguoiDungResponseDTO? user)
+        {
+            return IsManager(user) && IsPhongNhanSu(user);
+        }
+
+        public static bool IsNhanVienNhanSu(NguoiDungResponseDTO? user)
+        {
+            return IsUser(user) && IsPhongNhanSu(user);
         }
 
         public static bool IsPhongThiCong(NguoiDungResponseDTO? user)
